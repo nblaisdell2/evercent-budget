@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { EverCentLockup } from "@/components/brand/evercent-logo";
 import { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/auth/routes";
+import { PRIVACY_URL } from "@/lib/legal";
 import { CONTACT_URL } from "@/lib/support";
 
 const FOOTER_LINKS = [
+  { href: PRIVACY_URL, label: "Privacy" },
   { href: CONTACT_URL, label: "Contact" },
   { href: SIGN_IN_URL, label: "Log in" },
   { href: SIGN_UP_URL, label: "Create account" },

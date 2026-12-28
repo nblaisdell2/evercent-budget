@@ -80,6 +80,7 @@ What the `docker run` flags mean:
 | `app/(app)/`                                                 | The signed-in app: `budget/`, plus placeholder `automation/` and `reporting/` pages. `(app)` is a route group, so it isn't part of the URL                                                                 |
 | `app/sign-in/`, `app/sign-up/`                               | Clerk's sign-in and sign-up cards inside EverCent's frame (`features/auth/`)                                                                                                                               |
 | `app/contact/`                                               | The public contact page; the support address is in `lib/support.ts`                                                                                                                                        |
+| `app/privacy/`                                               | The public privacy policy; its address and date are in `lib/legal.ts`                                                                                                                                      |
 | `app/api/health`                                             | Health check used by Railway; deliberately outside sign-in                                                                                                                                                 |
 | `proxy.ts`                                                   | Runs before each request: Clerk reads the session and sends signed-out visitors from app pages to `/sign-in`                                                                                               |
 | `lib/auth/`                                                  | Sign-in URLs and which routes are protected (`routes.ts`), Clerk's colors and wording (`appearance.ts`)                                                                                                    |
@@ -472,6 +473,34 @@ People reach EverCent at **support@evercent.net**, shown on the public
 - **Set outside the code:** Google's consent screen and Stripe each keep their own
   support address, to set when those accounts are created. If the address ever
   changes, change it there too.
+
+## Privacy policy
+
+The public policy is at `/privacy` (`app/privacy/page.tsx`), linked from the
+site footer and from Clerk's sign-in and sign-up cards. `lib/legal.ts` holds its
+address, its effective date and the LLC's name. Services that ask how people
+delete their data get `/privacy#delete-your-data`; don't rename that anchor.
+
+It isn't legal advice: have a lawyer review it before charging real customers.
+
+**It describes what EverCent really does, so update it when that changes:**
+
+| If you change                                           | Update                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| Payments (Stripe) go live                               | What we collect, who handles it, how long we keep it       |
+| Railway's region (production runs in Amsterdam)         | Who handles it                                             |
+| Backup schedules (the policy says 30 days at most)      | How long we keep it                                        |
+| Sentry's plan or settings (the free plan keeps 30 days) | What we collect, how long we keep it                       |
+| Analytics, or any new cookie or outside service         | What we collect, who handles it, cookies, what we don't do |
+| In-app export or account deletion                       | Delete your data, your rights                              |
+
+When the meaning changes, also change `PRIVACY_EFFECTIVE_DATE`. For a
+significant change, the policy promises an email to everyone with an account
+before it takes effect.
+
+**What it commits you to:** answering data requests and deleting accounts within
+30 days. Until in-app deletion exists, that's by hand: delete the person in
+Clerk **and** their rows in the database.
 
 ## Dev environment and releases
 

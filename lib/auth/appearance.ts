@@ -1,5 +1,6 @@
 import type { Appearance } from "@clerk/ui";
 import { dark } from "@clerk/ui/themes";
+import { PRIVACY_URL } from "@/lib/legal";
 
 /**
  * How Clerk's prebuilt components (sign-in, sign-up, the account menu) look.
@@ -11,6 +12,10 @@ import { dark } from "@clerk/ui/themes";
  */
 export const clerkAppearance: Appearance = {
   theme: dark,
+  options: {
+    // Adds a "Privacy" link to the bottom of the sign-in and sign-up cards.
+    privacyPageUrl: PRIVACY_URL,
+  },
   variables: {
     colorPrimary: "#5555f3", // --ec-accent
     colorPrimaryForeground: "#ffffff",

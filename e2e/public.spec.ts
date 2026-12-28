@@ -38,6 +38,28 @@ test("signed-out visitors can email support from the contact page", async ({ pag
   );
 });
 
+test("the footer's Privacy link opens the privacy policy without signing in", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Footer" })
+    .getByRole("link", { name: "Privacy" })
+    .click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+});
+
+// Outside services are given this exact address, so it has to keep working.
+test("/privacy#delete-your-data shows how to have your data deleted", async ({ page }) => {
+  await page.goto("/privacy#delete-your-data");
+  const section = page.getByRole("region", { name: "Delete your data" });
+  await expect(section).toHaveAttribute("id", "delete-your-data");
+  await expect(section.getByRole("heading", { name: "Delete your data" })).toBeInViewport();
+  await expect(section.getByRole("link", { name: "support@evercent.net" })).toHaveAttribute(
+    "href",
+    "mailto:support@evercent.net",
+  );
+});
+
 test("the health check reports the database and sign-in are working", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.ok()).toBe(true);
@@ -53,4 +75,10 @@ test("the log-in page shows EverCent's sign-in card", async ({ page }) => {
   await setupClerkTestingToken({ page });
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { name: "Log in to EverCent" })).toBeVisible();
+});
+
+test("the log-in card links to the privacy policy", async ({ page }) => {
+  await setupClerkTestingToken({ page });
+  await page.goto("/sign-in");
+  await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", /\/privacy$/);
 });
