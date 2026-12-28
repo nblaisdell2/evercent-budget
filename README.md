@@ -348,7 +348,7 @@ and approve the code it shows in your browser.
 ## Accounts (Clerk)
 
 [Clerk](https://clerk.com) handles everything about signing in: accounts,
-passwords, email codes, Google/Facebook/Discord logins, sessions, and the account
+passwords, email codes, Google/Microsoft/Discord logins, sessions, and the account
 menu. EverCent never sees a password. The pieces, in the order a request meets
 them:
 
@@ -401,13 +401,15 @@ Clerk requires a domain you own for it, so it can't run on `*.up.railway.app`.
 | Piece                         | Where it lives                                                                                                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Clerk domain                  | `testapisite.net` (the app itself is on `app.testapisite.net`)                                                                                                   |
-| Sign-in methods               | Email + password and email code. Google, Facebook and Discord are **disabled**: production needs your own OAuth credentials (see below)                          |
+| Sign-in methods               | Email + password and email code. Google, Microsoft and Discord are **disabled**: production needs your own OAuth credentials (see below)                         |
 | Publishable key (`pk_live_…`) | `CLERK_PUBLISHABLE_KEY` in `.railway/railway.ts`. It's public by design, so it's in git                                                                          |
 | Secret key (`sk_live_…`)      | Set by hand on Railway (web → Variables). `railway.ts` declares it as `CLERK_SECRET_KEY: preserve()`, which keeps Railway's value without ever writing it to git |
 | Custom domain                 | `CUSTOM_DOMAIN = "app.testapisite.net"` in `railway.ts`, attached with `npm run railway:domain`                                                                  |
-| DNS                           | AWS Route53, hosted zone `testapisite.net`                                                                                                                       |
+| DNS                           | Cloudflare, zone `testapisite.net`. The domain itself is still registered at AWS                                                                                 |
 
-The Route53 records:
+The Cloudflare records (dashboard → `testapisite.net` → DNS → Records). Keep every
+CNAME on **DNS only** (grey cloud): Clerk requires it, and Railway issues its own
+certificate.
 
 | Name                                | Type  | Value                                     | For                                               |
 | ----------------------------------- | ----- | ----------------------------------------- | ------------------------------------------------- |
@@ -419,6 +421,7 @@ The Route53 records:
 | `accounts`                          | CNAME | `accounts.clerk.services`                 | Clerk's hosted account pages                      |
 | `clkmail`                           | CNAME | `mail.8gik0tn6gkr1.clerk.services`        | Sending verification emails                       |
 | `clk._domainkey`, `clk2._domainkey` | CNAME | `dkim1/dkim2.8gik0tn6gkr1.clerk.services` | Email signing (DKIM), so codes don't land in spam |
+| `_dmarc`                            | TXT   | `v=DMARC1; p=none;`                       | Email spoofing policy (monitoring only for now)   |
 
 To change any of it later: Clerk dashboard → Production → **Domains** shows the
 records Clerk expects and re-checks them ("Verify Records"), and
@@ -428,14 +431,18 @@ records Clerk expects and re-checks them ("Verify Records"), and
 (web → Variables). Railway holds dashboard edits as _staged changes_ until you
 click **Deploy**; until then neither the app nor `railway variables` sees them.
 
-**Turning on Google / Facebook / Discord.** Create an OAuth app with each
-provider (Google Cloud console, Meta for Developers and the Discord Developer
-Portal are all free), paste its client ID and secret into Clerk → Production →
+**Turning on Google / Microsoft / Discord.** Create an OAuth app with each
+provider (in the Google Cloud console, the Azure portal under Microsoft Entra ID,
+and the Discord Developer Portal), paste its client ID and secret into Clerk → Production →
 **SSO connections** → the provider, and enable it. Clerk shows the callback URL
 to give the provider. No code changes are needed; the sign-in card picks it up.
-Google's consent screen and Facebook's Live mode both need a public privacy
-policy URL, and a Facebook app only lets its listed testers sign in until it's
-switched to Live.
+
+- **Google:** the consent screen needs a public privacy policy URL, and only
+  listed test users can sign in until it's published ("In production").
+- **Microsoft:** the app registration must accept accounts from any organization
+  plus personal Microsoft accounts. Its client secret expires after at most 24
+  months, and Microsoft sign-in stops working if it isn't replaced first, so set
+  a reminder. Jira EV-41 has the full steps, including the extra email claims.
 
 **Development vs production.** `.env.local` keeps the development instance's
 `test` keys, so localhost has its own users and still has every social login
@@ -462,9 +469,9 @@ People reach EverCent at **support@evercent.net**, shown on the public
   reply doesn't come from your own address.
 - **In the code:** `lib/support.ts` holds the address. The contact page and
   Clerk's sign-in cards (`supportEmail` in `app/layout.tsx`) both read it.
-- **Set outside the code:** Google's consent screen, the Facebook app and Stripe
-  each keep their own support address. If the address ever changes, change it
-  there too.
+- **Set outside the code:** Google's consent screen and Stripe each keep their own
+  support address, to set when those accounts are created. If the address ever
+  changes, change it there too.
 
 ## Dev environment and releases
 
@@ -646,9 +653,9 @@ Remember each replica opens its own database pool (`DATABASE_POOL_MAX`, default 
 Railway gives you a hostname to point at, and DNS doesn't allow a CNAME on a
 bare domain. Providers with _CNAME flattening_ (Cloudflare, automatically) or an
 ALIAS/ANAME record that accepts outside hostnames work. **AWS Route53 doesn't**:
-its ALIAS records only point at AWS resources. That's why this project runs on
-`app.testapisite.net` rather than `testapisite.net`. To put the app on a bare
-domain, manage that domain's DNS at Cloudflare (free).
+its ALIAS records only point at AWS resources. This project started on Route53,
+which is why it runs on `app.testapisite.net` rather than `testapisite.net`. Its
+DNS is on Cloudflare (free) now, so a bare domain would work.
 
 **Cloudflare:** never proxy `_acme-challenge` records. Nested subdomains
 (`a.b.example.com`) must be **DNS only** (grey cloud) unless you pay for
