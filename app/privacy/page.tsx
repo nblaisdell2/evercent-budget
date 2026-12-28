@@ -127,7 +127,6 @@ const SECTIONS = {
   deletion: { id: DELETE_DATA_ID, title: "Delete your data" },
   rights: { id: "your-rights", title: "Your rights" },
   security: { id: "security", title: "How we protect it" },
-  children: { id: "children", title: "Children" },
   changes: { id: "changes", title: "Changes to this policy" },
   contact: { id: "contact", title: "Contact us" },
 } as const;
@@ -386,14 +385,6 @@ export default function PrivacyPage() {
                 Data is encrypted on its way between your browser and EverCent, and the database
                 can&apos;t be reached from the public internet. No service can promise perfect
                 security. If a breach affects your data, we&apos;ll tell you as the law requires.
-              </p>
-            </Section>
-
-            <Section section={SECTIONS.children}>
-              <p>
-                EverCent isn&apos;t meant for children under 13, and we don&apos;t knowingly collect
-                their data. If you think a child has made an account, email us and we&apos;ll delete
-                it.
               </p>
             </Section>
 
