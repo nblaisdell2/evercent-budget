@@ -15,6 +15,8 @@ Project name: `evercent-budget`.
 - `app/(app)/`: the signed-in app: `/budget`, `/automation`, `/reporting`. The
   `(app)` folder is a route group and isn't part of the URL.
 - `app/sign-in/`, `app/sign-up/`: Clerk's cards in EverCent's frame (`features/auth/`).
+- `app/contact/`: the public contact page. The support address lives in
+  `lib/support.ts`; use `SUPPORT_EMAIL` and `CONTACT_URL`, never a typed-out copy.
 - `app/api/health` is Railway's health check; keep it. It returns 503 if the
   Clerk keys are missing, so a misconfigured deploy never takes traffic.
 - `components/` + `features/budget/`: the budget UI, styled with Tailwind v4. Design

@@ -18,6 +18,26 @@ test("the landing page explains EverCent and offers both ways in", async ({ page
   await expect(account.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/sign-in");
 });
 
+test("the footer's Contact link opens the contact page", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Footer" })
+    .getByRole("link", { name: "Contact" })
+    .click();
+  await expect(page).toHaveURL("/contact");
+  await expect(page.getByRole("heading", { level: 1, name: "Contact support" })).toBeVisible();
+});
+
+test("signed-out visitors can email support from the contact page", async ({ page }) => {
+  await page.goto("/contact");
+  // Still on the contact page, not sent to log in.
+  await expect(page).toHaveURL("/contact");
+  await expect(page.getByRole("link", { name: "support@evercent.net" })).toHaveAttribute(
+    "href",
+    "mailto:support@evercent.net",
+  );
+});
+
 test("the health check reports the database and sign-in are working", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.ok()).toBe(true);

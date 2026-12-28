@@ -7,6 +7,7 @@ import { isDevEnvironment } from "@/lib/app-environment";
 import { clerkAppearance, clerkLocalization } from "@/lib/auth/appearance";
 import { AFTER_SIGN_OUT_URL, APP_HOME, SIGN_IN_URL, SIGN_UP_URL } from "@/lib/auth/routes";
 import { cn } from "@/lib/cn";
+import { SUPPORT_EMAIL } from "@/lib/support";
 import "./globals.css";
 
 /* Figma reports Urbanist in Light/Medium/SemiBold/Bold/ExtraBold/Black across
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           signInFallbackRedirectUrl={APP_HOME}
           signUpFallbackRedirectUrl={APP_HOME}
           afterSignOutUrl={AFTER_SIGN_OUT_URL}
+          supportEmail={SUPPORT_EMAIL}
         >
           <MotionProvider>
             <DevBanner />

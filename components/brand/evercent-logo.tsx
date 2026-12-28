@@ -58,13 +58,26 @@ const WORDMARK_SIZES: Record<MarkSize, string> = {
  * Mark + wordmark, centered on one line. The wordmark keeps M PLUS 1 Bold, the
  * brand face. `leading-none` makes the text box hug the glyphs so flex
  * centering lines the letters up with the middle of the mark.
+ *
+ * `wordmarkClassName` lets a tight spot hide the word and keep the mark; the
+ * link around it must then carry its own accessible name.
  */
-export function EverCentLockup({ size = "md" }: { size?: MarkSize }) {
+export function EverCentLockup({
+  size = "md",
+  wordmarkClassName,
+}: {
+  size?: MarkSize;
+  wordmarkClassName?: string;
+}) {
   return (
     <span className="inline-flex items-center gap-2">
       <EverCentMark size={size} label="" />
       <span
-        className={cn("font-brand leading-none font-bold text-fg-wordmark", WORDMARK_SIZES[size])}
+        className={cn(
+          "font-brand leading-none font-bold text-fg-wordmark",
+          WORDMARK_SIZES[size],
+          wordmarkClassName,
+        )}
       >
         EverCent
       </span>
