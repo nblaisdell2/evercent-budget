@@ -79,6 +79,7 @@ What the `docker run` flags mean:
 | `app/page.tsx`                                               | The public landing page at `/` (sections live in `features/landing/`)                                                                                                                                      |
 | `app/(app)/`                                                 | The signed-in app: `budget/`, plus placeholder `automation/` and `reporting/` pages. `(app)` is a route group, so it isn't part of the URL                                                                 |
 | `app/sign-in/`, `app/sign-up/`                               | Clerk's sign-in and sign-up cards inside EverCent's frame (`features/auth/`)                                                                                                                               |
+| `app/contact/`                                               | The public contact page; the support address is in `lib/support.ts`                                                                                                                                        |
 | `app/api/health`                                             | Health check used by Railway; deliberately outside sign-in                                                                                                                                                 |
 | `proxy.ts`                                                   | Runs before each request: Clerk reads the session and sends signed-out visitors from app pages to `/sign-in`                                                                                               |
 | `lib/auth/`                                                  | Sign-in URLs and which routes are protected (`routes.ts`), Clerk's colors and wording (`appearance.ts`)                                                                                                    |
@@ -447,6 +448,23 @@ build itself succeeds without them, but every page would answer 500, so
 new deploy and keeps the previous one serving. The `Dockerfile` also passes
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` into the build, because Next.js can bake
 `NEXT_PUBLIC_*` values into the browser bundle at build time.
+
+## Support email
+
+People reach EverCent at **support@evercent.net**, shown on the public
+`/contact` page, which the site footer links to. The page promises a reply within
+2 business days.
+
+- **Where it lands:** a shared mailbox in the LLC's Microsoft 365 account
+  (not Clerk, Railway or a personal inbox). Open it from your own evercent.net
+  mailbox in Outlook, under shared folders.
+- **Replying:** choose support@evercent.net in Outlook's **From** field, so the
+  reply doesn't come from your own address.
+- **In the code:** `lib/support.ts` holds the address. The contact page and
+  Clerk's sign-in cards (`supportEmail` in `app/layout.tsx`) both read it.
+- **Set outside the code:** Google's consent screen, the Facebook app and Stripe
+  each keep their own support address. If the address ever changes, change it
+  there too.
 
 ## Dev environment and releases
 

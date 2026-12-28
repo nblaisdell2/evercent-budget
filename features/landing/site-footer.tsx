@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { EverCentLockup } from "@/components/brand/evercent-logo";
 import { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/auth/routes";
+import { CONTACT_URL } from "@/lib/support";
 
+const FOOTER_LINKS = [
+  { href: CONTACT_URL, label: "Contact" },
+  { href: SIGN_IN_URL, label: "Log in" },
+  { href: SIGN_UP_URL, label: "Create account" },
+];
+
+/** The footer of every public page. */
 export function SiteFooter() {
   return (
     <footer className="border-t border-border-rule">
@@ -12,19 +20,19 @@ export function SiteFooter() {
             © {new Date().getFullYear()} EverCent
           </p>
         </div>
-        <nav aria-label="Footer" className="flex gap-6 text-[0.9375rem] font-semibold">
-          <Link
-            href={SIGN_IN_URL}
-            className="rounded-card text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-accent"
-          >
-            Log in
-          </Link>
-          <Link
-            href={SIGN_UP_URL}
-            className="rounded-card text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-accent"
-          >
-            Create account
-          </Link>
+        <nav
+          aria-label="Footer"
+          className="flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] font-semibold"
+        >
+          {FOOTER_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="inline-flex min-h-6 items-center rounded-card text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-border-accent"
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
       </div>
     </footer>
