@@ -77,7 +77,13 @@ export default defineRailway((ctx) => {
   // Managed PostgreSQL with its own volume. Railway generates the credentials
   // and exposes them as variables on this service (DATABASE_URL, PG*). It is
   // only reachable over the private network: no public TCP proxy.
-  const db = postgres("postgres");
+  //
+  // Both services run in US East (Virginia), which the privacy policy states.
+  // This line records where the database is; don't edit it to MOVE the
+  // database, because Railway plans that as destructive. `web` can't be
+  // recorded here: Railway ignores a region set on it. See "Hosting region" in
+  // the README.
+  const db = postgres("postgres", { region: "us-east4-eqdc4a" });
 
   const web = service("web", {
     // Deploy-on-push: Railway watches this repo/branch and redeploys on push.

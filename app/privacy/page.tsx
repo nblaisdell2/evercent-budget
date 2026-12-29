@@ -77,7 +77,7 @@ const SERVICES = [
   },
   {
     name: "Railway",
-    role: "Hosting. Runs the site and stores the database, including your budget, in the Netherlands.",
+    role: "Hosting. Runs the site and stores the database, including your budget, in the United States.",
     href: "https://railway.com/legal/privacy",
   },
   {
@@ -303,8 +303,8 @@ export default function PrivacyPage() {
                 }))}
               />
               <p>
-                That means your data may be handled in the United States, the Netherlands and other
-                countries where these companies work, whose privacy laws may differ from those where
+                That means your data is handled in the United States, and may be handled in other
+                countries where these companies work. Their privacy laws may differ from those where
                 you live.
               </p>
               <p>
