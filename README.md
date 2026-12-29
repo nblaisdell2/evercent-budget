@@ -287,11 +287,13 @@ cookies, request or response bodies, database query values or local
 variables, and only a few harmless headers. Signed-in users are identified only
 by their EverCent id number. Replays mask every piece of text, every input and
 every image. One more switch lives in Sentry itself: Settings → Projects →
-evercent-budget → Security & Privacy → **Prevent Storing of IP Addresses**,
-which also stops Sentry from working out a rough location from each report.
+evercent-budget → Security & Privacy → **Prevent Storing of IP Addresses**.
+It's on, and reports arrive without an IP address, but they can still show an
+approximate location, such as a city (seen in reports from November and December
+2026). The privacy policy says so.
 
 **Locally**, `NEXT_PUBLIC_SENTRY_DSN` in `.env.local` turns it on (remove the
-line to turn it off). Local reports are tagged `development`, so they're easy
+line to turn it off). Local reports are tagged `local`, so they're easy
 to filter out.
 
 **On Railway**, `.railway/railway.ts` sets the same DSN, and each deploy is
@@ -488,7 +490,7 @@ It isn't legal advice: have a lawyer review it before charging real customers.
 | If you change                                           | Update                                                     |
 | ------------------------------------------------------- | ---------------------------------------------------------- |
 | Payments (Stripe) go live                               | What we collect, who handles it, how long we keep it       |
-| Railway's region (production runs in Amsterdam)         | Who handles it                                             |
+| Railway's region (production runs in US East)           | Who handles it                                             |
 | Backup schedules (the policy says 30 days at most)      | How long we keep it                                        |
 | Sentry's plan or settings (the free plan keeps 30 days) | What we collect, how long we keep it                       |
 | Analytics, or any new cookie or outside service         | What we collect, who handles it, cookies, what we don't do |
@@ -501,6 +503,30 @@ before it takes effect.
 **What it commits you to:** answering data requests and deleting accounts within
 30 days. Until in-app deletion exists, that's by hand: delete the person in
 Clerk **and** their rows in the database.
+
+## Hosting region
+
+Production and dev both run in Railway's **US East** region (Virginia,
+`us-east4-eqdc4a`). They were in Amsterdam until December 28, 2026. The public
+privacy policy says where data is stored, so change it when the region changes.
+
+**To move a region**, use `railway scale`, not `.railway/railway.ts`: there,
+Railway plans a database move as destructive and ignores a region set on `web`.
+
+1. Export the database first (Railway's own manual backups need its Pro plan).
+   `railway ssh --service postgres --environment dev -- 'pg_dump ...'` works.
+   Keep the file out of git: it holds people's data.
+2. Try it on dev, then production. Move `postgres`, then `web`:
+   `railway scale --service postgres --environment dev us-east4-eqdc4a=0 <new region>=1`.
+   The site is unreachable for about 10 seconds while the database switches.
+3. Use exact region IDs, and check that a new deployment started. With a name
+   Railway doesn't match to the current region, the command reports success
+   but changes nothing.
+4. Update the `region` in `railway.ts`, and check that `railway config plan`
+   shows no changes for either environment.
+
+New services start in the workspace's **preferred region**, set in Railway's
+workspace settings.
 
 ## Dev environment and releases
 
