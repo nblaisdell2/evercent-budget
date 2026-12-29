@@ -287,11 +287,13 @@ cookies, request or response bodies, database query values or local
 variables, and only a few harmless headers. Signed-in users are identified only
 by their EverCent id number. Replays mask every piece of text, every input and
 every image. One more switch lives in Sentry itself: Settings → Projects →
-evercent-budget → Security & Privacy → **Prevent Storing of IP Addresses**,
-which also stops Sentry from working out a rough location from each report.
+evercent-budget → Security & Privacy → **Prevent Storing of IP Addresses**.
+It's on, and reports arrive without an IP address, but they can still show an
+approximate location, such as a city (seen in reports from November and December
+2026). The privacy policy says so.
 
 **Locally**, `NEXT_PUBLIC_SENTRY_DSN` in `.env.local` turns it on (remove the
-line to turn it off). Local reports are tagged `development`, so they're easy
+line to turn it off). Local reports are tagged `local`, so they're easy
 to filter out.
 
 **On Railway**, `.railway/railway.ts` sets the same DSN, and each deploy is
