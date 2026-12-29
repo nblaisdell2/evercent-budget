@@ -7,9 +7,9 @@ function group(id: string, kind: CategoryGroup["kind"] = "normal"): CategoryGrou
     id,
     name: id,
     kind,
-    budgetedCents: 0,
-    activityCents: 0,
-    availableCents: 0,
+    budgetedMilliunits: 0,
+    activityMilliunits: 0,
+    availableMilliunits: 0,
     categories: [],
   };
 }
@@ -63,10 +63,10 @@ describe("tableReducer: editing", () => {
       type: "commitEdit",
       rowId: "rent",
       column: "budgeted",
-      cents: 200_000,
+      amount: 2_000_000,
     });
     expect(committed.editingCellId).toBeNull();
-    expect(committed.edits[cellId("rent", "budgeted")]).toBe(200_000);
+    expect(committed.edits[cellId("rent", "budgeted")]).toBe(2_000_000);
   });
 
   it("cancel closes the cell without storing anything", () => {
@@ -87,7 +87,7 @@ describe("tableReducer: editing", () => {
       type: "commitEdit",
       rowId: "rent",
       column: "budgeted",
-      cents: 1,
+      amount: 1,
     });
     expect(initialTableState).toEqual(before);
   });

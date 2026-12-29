@@ -25,7 +25,7 @@ export function billsInPayPeriod(cells: Cells, periods: (number | null)[], perio
     return (
       total +
       cell.events.reduce(
-        (sum, event) => sum + (event.kind === "expense" ? (event.amountCents ?? 0) : 0),
+        (sum, event) => sum + (event.kind === "expense" ? (event.amountMilliunits ?? 0) : 0),
         0,
       )
     );

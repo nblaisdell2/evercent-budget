@@ -1,3 +1,5 @@
+import { milliunitsToDollars, type Milliunits } from "@/lib/format/currency";
+
 /**
  * EverCent's look for Recharts (https://recharts.org), used on Reporting and
  * in the Budget Visualizer. Every color is a CSS variable from
@@ -11,9 +13,9 @@
  *     <BarChart data={rows}>
  *       <CartesianGrid {...CHART_GRID} />
  *       <XAxis dataKey="month" {...CHART_AXIS} />
- *       <YAxis {...CHART_AXIS} tickFormatter={formatAxisCents} />
- *       <Tooltip {...CHART_TOOLTIP} formatter={(v) => formatCents(Number(v))} />
- *       <Bar dataKey="debtCents" fill={CHART_COLORS.debt} radius={CHART_BAR_RADIUS} />
+ *       <YAxis {...CHART_AXIS} tickFormatter={formatAxisMoney} />
+ *       <Tooltip {...CHART_TOOLTIP} formatter={(v) => formatMoney(Number(v))} />
+ *       <Bar dataKey="debtMilliunits" fill={CHART_COLORS.debt} radius={CHART_BAR_RADIUS} />
  *     </BarChart>
  *   </ResponsiveContainer>
  *
@@ -65,12 +67,12 @@ export const CHART_TOOLTIP = {
 /** Rounded top corners on vertical bars. */
 export const CHART_BAR_RADIUS: [number, number, number, number] = [4, 4, 0, 0];
 
-/** Axis labels for cents: 125000 -> "$1.3K". Tooltips use formatCents instead. */
-export function formatAxisCents(cents: number): string {
+/** Axis labels for milliunits: 1250000 -> "$1.3K". Tooltips use formatMoney instead. */
+export function formatAxisMoney(amount: Milliunits): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
     notation: "compact",
     maximumFractionDigits: 1,
-  }).format(cents / 100);
+  }).format(milliunitsToDollars(amount));
 }

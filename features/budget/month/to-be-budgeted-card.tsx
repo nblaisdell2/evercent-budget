@@ -1,4 +1,4 @@
-import { formatCents, type Cents } from "@/lib/format/currency";
+import { formatMoney, type Milliunits } from "@/lib/format/currency";
 import { cn } from "@/lib/cn";
 
 /**
@@ -10,21 +10,27 @@ import { cn } from "@/lib/cn";
  * against the panel's width (`cqi`) so a long figure still fits a narrow panel.
  * In the top bar it's a compact pill.
  */
-export function ToBeBudgetedCard({ cents, layout }: { cents: Cents; layout: "panel" | "bar" }) {
+export function ToBeBudgetedCard({
+  amount,
+  layout,
+}: {
+  amount: Milliunits;
+  layout: "panel" | "bar";
+}) {
   const tone =
-    cents > 0
+    amount > 0
       ? "bg-surface-hero text-state-funded-fg"
-      : cents < 0
+      : amount < 0
         ? "bg-state-overspent text-state-overspent-fg"
         : "bg-state-zero text-fg-primary";
-  const label = cents < 0 ? "Budgeted too much" : "To be budgeted";
+  const label = amount < 0 ? "Budgeted too much" : "To be budgeted";
 
   if (layout === "panel") {
     return (
       <div className={cn("@container px-2.5 pt-1.5 pb-2", tone)}>
         <p className="text-row font-bold">{label}</p>
         <p className="text-[length:clamp(1.25rem,17cqi,2rem)] leading-tight font-extrabold tabular-nums">
-          {formatCents(cents)}
+          {formatMoney(amount)}
         </p>
       </div>
     );
@@ -38,7 +44,7 @@ export function ToBeBudgetedCard({ cents, layout }: { cents: Cents; layout: "pan
       )}
     >
       <p className="text-row font-bold max-md:text-meta">{label}</p>
-      <p className="text-hero leading-tight font-extrabold tabular-nums">{formatCents(cents)}</p>
+      <p className="text-hero leading-tight font-extrabold tabular-nums">{formatMoney(amount)}</p>
     </div>
   );
 }

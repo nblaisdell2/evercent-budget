@@ -1,4 +1,4 @@
-import { formatCents, type Cents } from "@/lib/format/currency";
+import { formatMoney, type Milliunits } from "@/lib/format/currency";
 import type { CalendarDay, CalendarEventKind } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
 
@@ -17,13 +17,13 @@ export function DayDetail({
   day,
   dateLabel,
   paycheckLabel,
-  periodBillsCents,
+  periodBillsMilliunits,
 }: {
   /** null when no day is selected. */
   day: CalendarDay | null;
   dateLabel: string;
   paycheckLabel: string | null;
-  periodBillsCents: Cents;
+  periodBillsMilliunits: Milliunits;
 }) {
   return (
     <div
@@ -52,9 +52,9 @@ export function DayDetail({
                   <span className="min-w-0 flex-1 truncate">
                     {event.kind === "payday" && paycheckLabel ? paycheckLabel : event.label}
                   </span>
-                  {event.amountCents !== null && (
+                  {event.amountMilliunits !== null && (
                     <span className="shrink-0 text-fg-secondary tabular-nums">
-                      {formatCents(event.amountCents)}
+                      {formatMoney(event.amountMilliunits)}
                     </span>
                   )}
                 </li>
@@ -65,7 +65,7 @@ export function DayDetail({
           <p className="mt-auto flex justify-between gap-2 pt-1 text-detail font-medium text-fg-muted">
             <span>Bills this pay period</span>
             <span className="shrink-0 font-bold text-fg-primary tabular-nums">
-              {formatCents(periodBillsCents)}
+              {formatMoney(periodBillsMilliunits)}
             </span>
           </p>
         </>

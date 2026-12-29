@@ -34,7 +34,7 @@ Project name: `evercent-budget`.
 - `lib/data/budget-repository.ts`: every read the budget page does. It still
   returns the hard-coded sample data in `lib/data/placeholder/`.
 - `lib/services/`: database operations (writes and business reads), e.g. `users.ts`.
-- `lib/validation/`: Zod schemas for input (`common.ts`: cents, month, date, id, name).
+- `lib/validation/`: Zod schemas for input (`common.ts`: milliunits, month, date, id, name).
 - `lib/db/`: the only way app code talks to Postgres (Kysely; see "Database").
 - Auth is Clerk (`@clerk/nextjs` v7, "Core 3"): `proxy.ts` (Next 16's name for
   middleware) runs `clerkMiddleware`; `lib/auth/routes.ts` holds the sign-in
@@ -43,6 +43,9 @@ Project name: `evercent-budget`.
   calls first and which keeps the `users` table in step with Clerk.
 - `db/migrations/NNNN_name.sql`: the database schema, applied in filename order by
   `db/migrate.mjs`, which records each file in `schema_migrations`.
+- `db/evercent-budget-v3.dbml`: the design of the whole schema, including the
+  tables that aren't built yet, with the reason behind each rule. Read it before
+  working on budget data, and update it in the same change as a migration.
 - Error monitoring is Sentry: `lib/sentry.ts` (shared settings, including
   privacy), `instrumentation-client.ts` (browser), `sentry.server.config.ts`,
   `sentry.edge.config.ts`, `instrumentation.ts`, `app/global-error.tsx`, and
@@ -70,12 +73,13 @@ Project name: `evercent-budget`.
 
 ## Architecture: rules that keep later work easy
 
-1. **Money is whole cents everywhere.** The `Cents` type (a number) in
-   TypeScript, a `BIGINT` column named `*_cents` in Postgres, and
-   `centsSchema` when validating. Never store or calculate money as fractional
-   dollars, floats or `NUMERIC`. Turn cents into "$1,234.56" only at the
-   moment of display, with `formatCents` from `lib/format/currency.ts`; read
-   typed amounts with `parseCents`.
+1. **Money is whole milliunits everywhere** ($1.00 = 1000, so a cent is 10).
+   The `Milliunits` type (a number) in TypeScript, a `BIGINT` column in
+   Postgres, and `milliunitsSchema` when validating. Positive is money in,
+   negative is money out. Never store or calculate money as fractional
+   dollars, floats or `NUMERIC`. Turn milliunits into "$1,234.56" only at the
+   moment of display, with `formatMoney` from `lib/format/currency.ts`; read
+   typed amounts with `parseMoney`.
 2. **Business rules live in plain TypeScript, outside components.** Put
    calculations and decisions in `lib/domain/` (or a reducer such as
    `features/budget/table/table-reducer.ts`) as pure functions, and have
@@ -116,7 +120,7 @@ Native packages until the person asks. Until then, build so that it's easy:
   route").
 - API routes authenticate with Clerk's `auth()`, which also accepts the
   session token the Expo app will send in an `Authorization: Bearer` header.
-- Calendar days travel as `"YYYY-MM-DD"` text, money as cents, ids as numbers,
+- Calendar days travel as `"YYYY-MM-DD"` text, money as milliunits, ids as numbers,
   and nothing shared depends on the browser (`window`, `localStorage`, CSS).
 - Animation timing lives in `lib/motion.ts` as plain numbers so the phone app
   can match it.
@@ -135,11 +139,17 @@ build SQL by joining strings.
 - What the driver returns (`lib/db/pg-types.ts`): `BIGINT` -> number (throws
   instead of losing precision), `DATE` -> `"YYYY-MM-DD"` text,
   `TIMESTAMPTZ` -> `Date`.
-- Column types: money `BIGINT` (`amount_cents`), ids `BIGSERIAL`, calendar days
+- Column types: money `BIGINT` (milliunits), ids `BIGSERIAL`, calendar days
   (paydays, due dates) `DATE`, moments in time `TIMESTAMPTZ`. Never `TIMESTAMP`
   without time zone, and never `NUMERIC`/`REAL` for money.
 - Scope every query to the signed-in user's `user.id`, never to an id that came
-  from the request alone.
+  from the request alone. For budget data, that means checking `budget_members`.
+- Every table in a budget has a `budget_id` that cascades when the budget is
+  deleted, links to other rows by `(budget_id, id)`, and a `sync_version` with no
+  default (the budget's `server_knowledge` for that write). Mark rows deleted
+  with `deleted_at`; never `DELETE` them one by one.
+- In a `CHECK`, test a required column with `IS NOT NULL` too: Postgres lets a
+  row through when a comparison with NULL makes the result unknown.
 
 ## Validation (Zod)
 
@@ -153,9 +163,13 @@ return the field errors, so the form can show them:
 import { z } from "zod";
 import { ensureUser } from "@/lib/data/users";
 import { setCategoryBudgeted } from "@/lib/services/budget";
-import { centsSchema, idSchema, monthKeySchema } from "@/lib/validation/common";
+import { idSchema, milliunitsSchema, monthKeySchema } from "@/lib/validation/common";
 
-const SetBudgeted = z.object({ categoryId: idSchema, month: monthKeySchema, cents: centsSchema });
+const SetBudgeted = z.object({
+  categoryId: idSchema,
+  month: monthKeySchema,
+  amount: milliunitsSchema,
+});
 
 export async function setBudgeted(raw: unknown) {
   const user = await ensureUser();
@@ -331,8 +345,9 @@ reject or add to it, then write the approved ones and run them.
 - For a bug fix, propose a test that fails before the fix and passes after.
 - Never delete, skip or loosen an existing test to make it pass without
   asking; a failing test is usually right.
-- Tests that write to the database need a separate test database, which isn't
-  set up yet. Propose setting it up when the first such test is approved.
+- Database tests run against their own database, `<your database>_test`, which
+  `npm test` creates and migrates (`db/test-database.mjs`). They may write to it;
+  each test file removes the users and budgets it created.
 - Signed-in end-to-end tests need `E2E_CLERK_USER_EMAIL` in `.env.local` (a test
   user in Clerk's development instance); without it they're skipped.
 

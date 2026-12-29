@@ -1,4 +1,4 @@
-import { formatCents, type Cents } from "@/lib/format/currency";
+import { formatMoney, type Milliunits } from "@/lib/format/currency";
 import { cn } from "@/lib/cn";
 
 /**
@@ -6,6 +6,6 @@ import { cn } from "@/lib/cn";
  * renders each amount as its own text node, but with proportional digits the
  * BUDGETED / ACTIVITY / AVAILABLE columns come out visibly ragged in a browser.
  */
-export function Money({ cents, className = "" }: { cents: Cents; className?: string }) {
-  return <span className={cn("tabular-nums", className)}>{formatCents(cents)}</span>;
+export function Money({ amount, className = "" }: { amount: Milliunits; className?: string }) {
+  return <span className={cn("tabular-nums", className)}>{formatMoney(amount)}</span>;
 }

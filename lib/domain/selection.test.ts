@@ -15,10 +15,10 @@ function category(id: string, groupId: string): Category {
     id,
     groupId,
     name: id,
-    budgetedCents: 0,
-    activityCents: 0,
-    availableCents: 0,
-    targetCents: null,
+    budgetedMilliunits: 0,
+    activityMilliunits: 0,
+    availableMilliunits: 0,
+    targetMilliunits: null,
     monthsAheadFunded: 0,
   };
 }
@@ -28,9 +28,9 @@ function group(id: string, categoryIds: string[]): CategoryGroup {
     id,
     name: id,
     kind: "normal",
-    budgetedCents: 0,
-    activityCents: 0,
-    availableCents: 0,
+    budgetedMilliunits: 0,
+    activityMilliunits: 0,
+    availableMilliunits: 0,
     categories: categoryIds.map((c) => category(c, id)),
   };
 }

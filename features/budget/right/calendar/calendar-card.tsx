@@ -133,7 +133,7 @@ export function CalendarCard({ calendar }: { calendar: CalendarMonth }) {
             ? `Paycheck ${calendar.paycheckIndex + selectedPeriod - 1} of ${calendar.paycheckTotal}`
             : null
         }
-        periodBillsCents={
+        periodBillsMilliunits={
           selectedPeriod === null ? 0 : billsInPayPeriod(calendar.cells, periods, selectedPeriod)
         }
       />

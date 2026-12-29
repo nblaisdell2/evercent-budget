@@ -5,21 +5,244 @@
 
 import type { ColumnType } from "kysely";
 
+export type AccountType = "auto_loan" | "cash" | "checking" | "credit_card" | "line_of_credit" | "medical_debt" | "mortgage" | "other_asset" | "other_debt" | "other_liability" | "personal_loan" | "savings" | "student_loan";
+
+export type BudgetMemberRole = "editor" | "owner" | "viewer";
+
+export type CategoryGroupSystemType = "credit_card_payments" | "internal";
+
+export type CategorySystemType = "credit_card_payment" | "ready_to_assign";
+
+export type FrequencyUnit = "month" | "year";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type PayeeSystemType = "manual_balance_adjustment" | "reconciliation_adjustment" | "starting_balance";
+
+export type ScheduleFrequency = "daily" | "every_3_months" | "every_4_months" | "every_4_weeks" | "every_other_month" | "every_other_week" | "every_other_year" | "monthly" | "never" | "twice_a_month" | "twice_a_year" | "weekly" | "yearly";
+
+export type TargetType = "regular_expense" | "upcoming_expense";
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export type TransactionStatus = "cleared" | "pending" | "reconciled";
+
+export interface Accounts {
+  account_type: AccountType;
+  budget_id: number;
+  created_at: Generated<Timestamp>;
+  debt_original_balance: number | null;
+  debt_start_date: string | null;
+  debt_term_months: number | null;
+  deleted_at: Timestamp | null;
+  display_order: Generated<number>;
+  id: Generated<number>;
+  is_closed: Generated<boolean>;
+  is_on_budget: boolean;
+  last_reconciled_at: Timestamp | null;
+  name: string;
+  note: string | null;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface BudgetMembers {
+  budget_id: number;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  role: BudgetMemberRole;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+  user_id: number;
+}
+
+export interface Budgets {
+  created_at: Generated<Timestamp>;
+  currency_code: Generated<string>;
+  date_format: Generated<string>;
+  deleted_at: Timestamp | null;
+  id: Generated<number>;
+  months_ahead_target: Generated<number>;
+  name: string;
+  number_format: Generated<string>;
+  server_knowledge: Generated<number>;
+  start_month: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface Categories {
+  budget_id: number;
+  category_group_id: number;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  display_order: Generated<number>;
+  id: Generated<number>;
+  is_hidden: Generated<boolean>;
+  linked_account_id: number | null;
+  name: string;
+  note: string | null;
+  sync_version: number;
+  system_type: CategorySystemType | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CategoryGroups {
+  budget_id: number;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  display_order: Generated<number>;
+  id: Generated<number>;
+  is_hidden: Generated<boolean>;
+  name: string;
+  sync_version: number;
+  system_type: CategoryGroupSystemType | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CategoryPlans {
+  budget_id: number;
+  category_id: number;
+  created_at: Generated<Timestamp>;
+  extra_amount: Generated<number>;
+  is_excluded: Generated<boolean>;
+  monthly_amount: Generated<number>;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CategoryTargets {
+  amount: number;
+  budget_id: number;
+  category_id: number;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  frequency_interval: number | null;
+  frequency_unit: FrequencyUnit | null;
+  multiple_transactions: Generated<boolean>;
+  start_month: string;
+  sync_version: number;
+  target_date: string | null;
+  target_type: TargetType;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface MonthlyCategoryBudgets {
+  budget_id: number;
+  budgeted: Generated<number>;
+  category_id: number;
+  created_at: Generated<Timestamp>;
+  month: string;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface Payees {
+  budget_id: number;
+  created_at: Generated<Timestamp>;
+  default_category_id: number | null;
+  deleted_at: Timestamp | null;
+  id: Generated<number>;
+  name: string;
+  sync_version: number;
+  system_type: PayeeSystemType | null;
+  transfer_account_id: number | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ScheduledTransactions {
+  account_id: number;
+  amount: number;
+  budget_id: number;
+  category_id: number | null;
+  created_at: Generated<Timestamp>;
+  date_first: string;
+  date_next: string;
+  deleted_at: Timestamp | null;
+  frequency: ScheduleFrequency;
+  id: Generated<number>;
+  memo: string | null;
+  payee_id: number | null;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ScheduledTransactionSplits {
+  amount: number;
+  budget_id: number;
+  category_id: number | null;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  id: Generated<number>;
+  memo: string | null;
+  payee_id: number | null;
+  scheduled_transaction_id: number;
+  sync_version: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface Transactions {
+  account_id: number;
+  amount: number;
+  budget_id: number;
+  category_id: number | null;
+  created_at: Generated<Timestamp>;
+  date: string;
+  deleted_at: Timestamp | null;
+  entered_at: Timestamp;
+  id: Generated<number>;
+  import_id: string | null;
+  memo: string | null;
+  payee_id: number | null;
+  scheduled_for: string | null;
+  scheduled_transaction_id: number | null;
+  status: Generated<TransactionStatus>;
+  sync_version: number;
+  transfer_split_id: number | null;
+  transfer_transaction_id: number | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface TransactionSplits {
+  amount: number;
+  budget_id: number;
+  category_id: number | null;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  id: Generated<number>;
+  memo: string | null;
+  payee_id: number | null;
+  sync_version: number;
+  transaction_id: number;
+  transfer_transaction_id: number | null;
+  updated_at: Generated<Timestamp>;
+}
 
 export interface Users {
   clerk_user_id: string;
   created_at: Generated<Timestamp>;
+  default_budget_id: number | null;
   email: string | null;
   id: Generated<number>;
   last_seen_at: Generated<Timestamp>;
   name: string | null;
+  timezone: string | null;
 }
 
 export interface DB {
+  accounts: Accounts;
+  budget_members: BudgetMembers;
+  budgets: Budgets;
+  categories: Categories;
+  category_groups: CategoryGroups;
+  category_plans: CategoryPlans;
+  category_targets: CategoryTargets;
+  monthly_category_budgets: MonthlyCategoryBudgets;
+  payees: Payees;
+  scheduled_transaction_splits: ScheduledTransactionSplits;
+  scheduled_transactions: ScheduledTransactions;
+  transaction_splits: TransactionSplits;
+  transactions: Transactions;
   users: Users;
 }

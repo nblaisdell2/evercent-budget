@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatCents, parseCents, toEditableString, type Cents } from "@/lib/format/currency";
+import { formatMoney, parseMoney, toEditableString, type Milliunits } from "@/lib/format/currency";
 import { cn } from "@/lib/cn";
 
 /**
@@ -22,7 +22,7 @@ import { cn } from "@/lib/cn";
  * moves to the next cell" a reducer change later rather than a rewrite.
  */
 export function EditableCurrencyCell({
-  valueCents,
+  valueMilliunits,
   isEditing,
   onStartEdit,
   onCommit,
@@ -31,10 +31,10 @@ export function EditableCurrencyCell({
   className = "",
   boxClassName = "",
 }: {
-  valueCents: Cents;
+  valueMilliunits: Milliunits;
   isEditing: boolean;
   onStartEdit: () => void;
-  onCommit: (cents: Cents) => void;
+  onCommit: (amount: Milliunits) => void;
   onCancel: () => void;
   ariaLabel: string;
   /** Type + color classes shared by both states. */
@@ -45,7 +45,7 @@ export function EditableCurrencyCell({
   if (isEditing) {
     return (
       <CurrencyInput
-        initialCents={valueCents}
+        initialMilliunits={valueMilliunits}
         onCommit={onCommit}
         onCancel={onCancel}
         ariaLabel={ariaLabel}
@@ -66,7 +66,7 @@ export function EditableCurrencyCell({
         "cursor-text tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-border-accent",
       )}
     >
-      {formatCents(valueCents)}
+      {formatMoney(valueMilliunits)}
     </button>
   );
 }
@@ -78,21 +78,21 @@ export function EditableCurrencyCell({
  * edit cannot leak into the next one because there is no state to leak.
  */
 function CurrencyInput({
-  initialCents,
+  initialMilliunits,
   onCommit,
   onCancel,
   ariaLabel,
   className,
   boxClassName,
 }: {
-  initialCents: Cents;
-  onCommit: (cents: Cents) => void;
+  initialMilliunits: Milliunits;
+  onCommit: (amount: Milliunits) => void;
   onCancel: () => void;
   ariaLabel: string;
   className: string;
   boxClassName: string;
 }) {
-  const [draft, setDraft] = useState(() => toEditableString(initialCents));
+  const [draft, setDraft] = useState(() => toEditableString(initialMilliunits));
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Select-on-mount so typing replaces rather than appends. No setState here,
@@ -102,7 +102,7 @@ function CurrencyInput({
   }, []);
 
   function commit() {
-    const parsed = parseCents(draft);
+    const parsed = parseMoney(draft);
     if (parsed === null) onCancel();
     else onCommit(parsed);
   }

@@ -5,10 +5,10 @@ import { types, type CustomTypesConfig } from "pg";
  * for this app, so the pool in ./index.ts uses these parsers instead:
  *
  *  - BIGINT (int8) normally arrives as a STRING, because a 64-bit integer can
- *    exceed JavaScript's safe range. Money is stored as BIGINT cents and ids
+ *    exceed JavaScript's safe range. Money is stored as BIGINT milliunits and ids
  *    are BIGSERIAL, so both would show up as "123456". Here they become
  *    numbers, and a value too large to represent exactly throws instead of
- *    silently losing precision (2^53 cents is about $90 trillion).
+ *    silently losing precision (2^53 milliunits is about $9 trillion).
  *
  *  - DATE normally becomes a JS Date at midnight in the SERVER's timezone,
  *    which then shifts by a day when shown in another timezone. Paydays and

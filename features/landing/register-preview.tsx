@@ -1,4 +1,4 @@
-import { formatCentsAbs, type Cents } from "@/lib/format/currency";
+import { formatMoneyAbs, type Milliunits } from "@/lib/format/currency";
 import { cn } from "@/lib/cn";
 
 /**
@@ -18,24 +18,30 @@ type Txn = {
   payee: string;
   category: string;
   /** Money out (a charge) is a debit; money in (a payment) is a credit. */
-  debit?: Cents;
-  credit?: Cents;
+  debit?: Milliunits;
+  credit?: Milliunits;
   status: Status;
 };
 
 const TRANSACTIONS: Txn[] = [
-  { date: "Nov 14", payee: "Kroger", category: "Groceries", debit: 2_284, status: "pending" },
+  { date: "Nov 14", payee: "Kroger", category: "Groceries", debit: 22_840, status: "pending" },
   {
     date: "Nov 13",
     payee: "Pizza Palace",
     category: "Dining out",
-    debit: 1_240,
+    debit: 12_400,
     status: "pending",
   },
-  { date: "Nov 12", payee: "Shell", category: "Gas", debit: 4_120, status: "posted" },
-  { date: "Nov 10", payee: "Card payment", category: "Transfer", credit: 25_000, status: "posted" },
-  { date: "Nov 3", payee: "Target", category: "Household", debit: 6_487, status: "locked" },
-  { date: "Nov 1", payee: "City Electric", category: "Electric", debit: 11_830, status: "locked" },
+  { date: "Nov 12", payee: "Shell", category: "Gas", debit: 41_200, status: "posted" },
+  {
+    date: "Nov 10",
+    payee: "Card payment",
+    category: "Transfer",
+    credit: 250_000,
+    status: "posted",
+  },
+  { date: "Nov 3", payee: "Target", category: "Household", debit: 64_870, status: "locked" },
+  { date: "Nov 1", payee: "City Electric", category: "Electric", debit: 118_300, status: "locked" },
 ];
 
 /* Narrow cards drop Category and Credit; @max-md is the card's own width. */
@@ -145,16 +151,16 @@ export function RegisterPreview() {
             <span className={cn("truncate text-fg-secondary", WIDE_ONLY)}>{txn.category}</span>
             <span className="text-right text-fg-primary tabular-nums">
               {txn.debit ? (
-                formatCentsAbs(txn.debit)
+                formatMoneyAbs(txn.debit)
               ) : (
                 // Narrow cards have no Credit column, so a credit shows here instead.
                 <span className={cn("text-money-inflow", NARROW_ONLY)}>
-                  +{formatCentsAbs(txn.credit ?? 0)}
+                  +{formatMoneyAbs(txn.credit ?? 0)}
                 </span>
               )}
             </span>
             <span className={cn("text-right text-money-inflow tabular-nums", WIDE_ONLY)}>
-              {txn.credit ? formatCentsAbs(txn.credit) : ""}
+              {txn.credit ? formatMoneyAbs(txn.credit) : ""}
             </span>
             <span className="grid place-items-center">
               <StatusMark status={txn.status} />

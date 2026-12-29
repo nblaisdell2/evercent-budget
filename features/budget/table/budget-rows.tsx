@@ -7,7 +7,7 @@ import { Money } from "@/components/ui/money";
 import { deriveAvailableState } from "@/lib/domain/available-state";
 import type { CheckState } from "@/lib/domain/selection";
 import type { Category, CategoryGroup } from "@/lib/domain/types";
-import type { Cents } from "@/lib/format/currency";
+import type { Milliunits } from "@/lib/format/currency";
 import { AvailablePill } from "./available-pill";
 import { MonthsAheadBadge } from "./months-ahead-badge";
 import type { EditableColumn } from "./table-reducer";
@@ -94,21 +94,21 @@ export function GroupRow({
         data-col="budgeted"
         className="text-right text-group font-bold text-fg-primary"
       >
-        <Money cents={group.budgetedCents} />
+        <Money amount={group.budgetedMilliunits} />
       </div>
       <div
         role="gridcell"
         data-col="activity"
         className="text-right text-group font-bold text-fg-primary"
       >
-        <Money cents={group.activityCents} />
+        <Money amount={group.activityMilliunits} />
       </div>
       <div
         role="gridcell"
         data-col="available"
         className="text-right text-group font-bold text-fg-primary"
       >
-        <Money cents={group.availableCents} />
+        <Money amount={group.availableMilliunits} />
       </div>
     </div>
   );
@@ -117,8 +117,8 @@ export function GroupRow({
 export function CategoryRow({
   category,
   selected,
-  budgetedCents,
-  availableCents,
+  budgetedMilliunits,
+  availableMilliunits,
   editingCellId,
   onToggleSelected,
   onStartEdit,
@@ -128,17 +128,17 @@ export function CategoryRow({
   category: Category;
   selected: boolean;
   /** Effective values, with any local edit already layered in. */
-  budgetedCents: Cents;
-  availableCents: Cents;
+  budgetedMilliunits: Milliunits;
+  availableMilliunits: Milliunits;
   editingCellId: string | null;
   onToggleSelected: () => void;
   onStartEdit: (column: EditableColumn) => void;
-  onCommitEdit: (column: EditableColumn, cents: Cents) => void;
+  onCommitEdit: (column: EditableColumn, amount: Milliunits) => void;
   onCancelEdit: () => void;
 }) {
   const state = deriveAvailableState({
-    availableCents,
-    targetCents: category.targetCents,
+    availableMilliunits,
+    targetMilliunits: category.targetMilliunits,
   });
 
   return (
@@ -170,10 +170,10 @@ export function CategoryRow({
 
       <div role="gridcell" data-col="budgeted" className="flex justify-end">
         <EditableCurrencyCell
-          valueCents={budgetedCents}
+          valueMilliunits={budgetedMilliunits}
           isEditing={editingCellId === `${category.id}:budgeted`}
           onStartEdit={() => onStartEdit("budgeted")}
-          onCommit={(cents) => onCommitEdit("budgeted", cents)}
+          onCommit={(amount) => onCommitEdit("budgeted", amount)}
           onCancel={onCancelEdit}
           ariaLabel={`Budgeted for ${category.name}`}
           boxClassName="h-pillh w-full rounded-card px-1.25 text-right"
@@ -186,16 +186,16 @@ export function CategoryRow({
         data-col="activity"
         className="text-right text-row font-medium text-fg-secondary"
       >
-        <Money cents={category.activityCents} />
+        <Money amount={category.activityMilliunits} />
       </div>
 
       <div role="gridcell" data-col="available" className="flex justify-end">
         <AvailablePill
           state={state}
-          valueCents={availableCents}
+          valueMilliunits={availableMilliunits}
           isEditing={editingCellId === `${category.id}:available`}
           onStartEdit={() => onStartEdit("available")}
-          onCommit={(cents) => onCommitEdit("available", cents)}
+          onCommit={(amount) => onCommitEdit("available", amount)}
           onCancel={onCancelEdit}
           label={category.name}
         />

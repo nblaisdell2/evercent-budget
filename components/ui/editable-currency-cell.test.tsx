@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EditableCurrencyCell } from "./editable-currency-cell";
 
-function setup(isEditing: boolean, valueCents = 123_456) {
+function setup(isEditing: boolean, valueMilliunits = 1_234_560) {
   const handlers = { onStartEdit: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() };
   render(
     <EditableCurrencyCell
-      valueCents={valueCents}
+      valueMilliunits={valueMilliunits}
       isEditing={isEditing}
       ariaLabel="Budgeted for Rent"
       {...handlers}
@@ -35,10 +35,10 @@ describe("EditableCurrencyCell", () => {
     expect(input.selectionEnd).toBe("1234.56".length);
   });
 
-  it("Enter commits the typed amount in cents", async () => {
+  it("Enter commits the typed amount in milliunits", async () => {
     const { user, onCommit, onCancel } = setup(true);
     await user.keyboard("2,000.5{Enter}");
-    expect(onCommit).toHaveBeenCalledWith(200_050);
+    expect(onCommit).toHaveBeenCalledWith(2_000_500);
     expect(onCancel).not.toHaveBeenCalled();
   });
 
@@ -60,6 +60,6 @@ describe("EditableCurrencyCell", () => {
     const { user, onCommit } = setup(true);
     await user.keyboard("15");
     await user.click(document.body);
-    expect(onCommit).toHaveBeenCalledWith(1_500);
+    expect(onCommit).toHaveBeenCalledWith(15_000);
   });
 });

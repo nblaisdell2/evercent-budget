@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { CalendarDay, CalendarEvent } from "@/lib/domain/types";
 import { billsInPayPeriod, payPeriodOfEachCell } from "./pay-periods";
 
-const payday: CalendarEvent = { id: "pay", kind: "payday", label: "Payday", amountCents: null };
-const bill = (amountCents: number | null): CalendarEvent => ({
-  id: `bill-${amountCents}`,
+const payday: CalendarEvent = {
+  id: "pay",
+  kind: "payday",
+  label: "Payday",
+  amountMilliunits: null,
+};
+const bill = (amountMilliunits: number | null): CalendarEvent => ({
+  id: `bill-${amountMilliunits}`,
   kind: "expense",
   label: "Bill",
-  amountCents,
+  amountMilliunits,
 });
 const day = (n: number, events: CalendarEvent[] = []): CalendarDay => ({ day: n, events });
 

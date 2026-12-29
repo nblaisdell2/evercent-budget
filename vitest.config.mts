@@ -2,6 +2,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
+import { testDatabaseUrl } from "./db/test-database.mjs";
 
 /**
  * Vitest runs the fast tests: `npm test` (once) or `npm run test:watch`.
@@ -10,8 +11,9 @@ import { configDefaults, defineConfig } from "vitest/config";
  * Three groups, picked by file name:
  *   *.test.ts       logic (lib/domain, reducers, formatting): plain Node, fastest
  *   *.test.tsx      React components, rendered into a simulated browser (jsdom)
- *   *.db.test.ts    talks to the real local Postgres from .env; skipped when
- *                   DATABASE_URL isn't set
+ *   *.db.test.ts    talks to a real Postgres: a separate "<your database>_test"
+ *                   that db/test-database.mjs creates and migrates; skipped
+ *                   when DATABASE_URL isn't set
  */
 export default defineConfig(({ mode }) => {
   // Only the database settings from .env, so tests never see the Clerk keys.
@@ -21,6 +23,7 @@ export default defineConfig(({ mode }) => {
       .filter((key) => env[key] !== undefined && process.env[key] === undefined)
       .map((key) => [key, env[key]]),
   );
+  const databaseUrl = process.env.DATABASE_URL ?? env.DATABASE_URL;
 
   return {
     plugins: [react()],
@@ -54,6 +57,8 @@ export default defineConfig(({ mode }) => {
             name: "db",
             environment: "node",
             include: ["**/*.db.test.ts"],
+            env: databaseUrl ? { DATABASE_URL: testDatabaseUrl(databaseUrl) } : {},
+            globalSetup: ["./db/test-database.mjs"],
             exclude: [...configDefaults.exclude, "e2e/**", ".next/**"],
           },
         },
