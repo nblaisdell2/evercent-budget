@@ -21,6 +21,11 @@ Project name: `evercent-budget`.
   live in `lib/legal.ts`. A change to what data is collected, which outside
   service gets it, cookies, retention or hosting region must update the policy
   in the same change (README "Privacy policy" has the list).
+- `app/terms/`: the public Terms of Service, which people agree to at sign-up (the
+  checkbox is a Clerk setting). A change to plans, the trial, refunds, the
+  grace period, export or deletion must update the terms in the same change
+  (README "Terms of Service" has the list). Both pages share the layout in
+  `features/legal/`.
 - `app/api/health` is Railway's health check; keep it. It returns 503 if the
   Clerk keys are missing, so a misconfigured deploy never takes traffic.
 - `components/` + `features/budget/`: the budget UI, styled with Tailwind v4. Design

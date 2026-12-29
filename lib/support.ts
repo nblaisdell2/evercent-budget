@@ -1,6 +1,6 @@
 /**
  * How people reach EverCent, in one place. Anything that shows the support
- * address (the contact page, and later the privacy policy and terms) reads it
+ * address (the contact page, the privacy policy and the terms) reads it
  * from here.
  *
  * Mail lands in a shared mailbox in the LLC's Microsoft 365 account; see

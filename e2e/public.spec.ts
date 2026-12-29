@@ -60,6 +60,25 @@ test("/privacy#delete-your-data shows how to have your data deleted", async ({ p
   );
 });
 
+test("the footer's Terms link opens the Terms of Service without signing in", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Footer" })
+    .getByRole("link", { name: "Terms" })
+    .click();
+  await expect(page).toHaveURL("/terms");
+  await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+});
+
+// The refund policy address for Stripe, so it has to keep working.
+test("/terms#refunds shows the refund rules", async ({ page }) => {
+  await page.goto("/terms#refunds");
+  const section = page.getByRole("region", { name: "Cancellation and refunds" });
+  await expect(section).toHaveAttribute("id", "refunds");
+  await expect(section.getByRole("heading", { name: "Cancellation and refunds" })).toBeInViewport();
+  await expect(section).toContainText("We don't give refunds for part of a month or year");
+});
+
 test("the health check reports the database and sign-in are working", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.ok()).toBe(true);
@@ -81,4 +100,10 @@ test("the log-in card links to the privacy policy", async ({ page }) => {
   await setupClerkTestingToken({ page });
   await page.goto("/sign-in");
   await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", /\/privacy$/);
+});
+
+test("the log-in card links to the Terms of Service", async ({ page }) => {
+  await setupClerkTestingToken({ page });
+  await page.goto("/sign-in");
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", /\/terms$/);
 });
