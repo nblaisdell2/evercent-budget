@@ -3,6 +3,17 @@ import { dark } from "@clerk/ui/themes";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/legal";
 
 /**
+ * Text links on Clerk's cards. By default they take colorPrimary, which is fine
+ * behind white button text but too dim as text on navy (3.8:1; WCAG AA asks for
+ * 4.5:1). This is the color of links on our own pages.
+ */
+const LINK = {
+  color: "#b4b4ff", // --ec-periwinkle
+  "&:hover": { color: "#ffffff" },
+  "&:active": { color: "#ffffff" },
+};
+
+/**
  * How Clerk's prebuilt components (sign-in, sign-up, the account menu) look.
  *
  * Starts from Clerk's dark theme, then swaps in EverCent's palette from
@@ -39,6 +50,15 @@ export const clerkAppearance: Appearance = {
     borderRadius: "0.4375rem", // --radius-control
   },
   elements: {
+    footerActionLink: LINK, // "Create an account", "Log in"
+    formFieldAction: LINK, // "Forgot password?"
+    formResendCodeLink: LINK,
+    identityPreviewEditButton: LINK,
+    headerBackLink: LINK,
+    backLink: LINK,
+    // The Terms and Privacy links beside the "I agree" checkbox, which Clerk
+    // gives no name of their own.
+    formFieldCheckboxLabel: { "& a": LINK },
     // Same footprint as the icon buttons beside it in the budget's left panel.
     userButtonAvatarBox: "size-7.5",
     // Clerk outlines these at a few percent opacity, which vanishes on navy.
