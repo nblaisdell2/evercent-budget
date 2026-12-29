@@ -19,48 +19,129 @@ import { budgetGroups } from "./budget-groups";
  */
 
 const accounts: Account[] = [
-  { id: "acct-checking", name: "Checking", balanceCents: 384_210 },
-  { id: "acct-savings", name: "Savings", balanceCents: 1_240_000 },
+  { id: "acct-checking", name: "Checking", balanceMilliunits: 3_842_100 },
+  { id: "acct-savings", name: "Savings", balanceMilliunits: 12_400_000 },
 ];
 
-const debts: Debt[] = [{ id: "debt-school-loan", name: "School Loan", balanceCents: 1_842_500 }];
+const debts: Debt[] = [
+  { id: "debt-school-loan", name: "School Loan", balanceMilliunits: 18_425_000 },
+];
 
 const activity: Transaction[] = [
-  { id: "txn-1", dayLabel: "24th", payee: "Domino's", amountCents: 3_524, direction: "outflow" },
-  { id: "txn-2", dayLabel: "24th", payee: "Walmart", amountCents: 12_847, direction: "outflow" },
-  { id: "txn-3", dayLabel: "23rd", payee: "Taxes", amountCents: 41_200, direction: "outflow" },
-  { id: "txn-4", dayLabel: "23rd", payee: "Paycheck", amountCents: 49_850, direction: "inflow" },
-  { id: "txn-5", dayLabel: "19th", payee: "Shell", amountCents: 5_612, direction: "outflow" },
+  {
+    id: "txn-1",
+    dayLabel: "24th",
+    payee: "Domino's",
+    amountMilliunits: 35_240,
+    direction: "outflow",
+  },
+  {
+    id: "txn-2",
+    dayLabel: "24th",
+    payee: "Walmart",
+    amountMilliunits: 128_470,
+    direction: "outflow",
+  },
+  {
+    id: "txn-3",
+    dayLabel: "23rd",
+    payee: "Taxes",
+    amountMilliunits: 412_000,
+    direction: "outflow",
+  },
+  {
+    id: "txn-4",
+    dayLabel: "23rd",
+    payee: "Paycheck",
+    amountMilliunits: 498_500,
+    direction: "inflow",
+  },
+  { id: "txn-5", dayLabel: "19th", payee: "Shell", amountMilliunits: 56_120, direction: "outflow" },
   {
     id: "txn-6",
     dayLabel: "18th",
     payee: "Trader Joe's",
-    amountCents: 8_734,
+    amountMilliunits: 87_340,
     direction: "outflow",
   },
-  { id: "txn-7", dayLabel: "14th", payee: "Spotify", amountCents: 1_199, direction: "outflow" },
-  { id: "txn-8", dayLabel: "14th", payee: "Rent", amountCents: 150_000, direction: "outflow" },
-  { id: "txn-9", dayLabel: "9th", payee: "Paycheck", amountCents: 49_850, direction: "inflow" },
-  { id: "txn-10", dayLabel: "7th", payee: "Costco", amountCents: 21_408, direction: "outflow" },
-  { id: "txn-11", dayLabel: "4th", payee: "Comcast", amountCents: 8_500, direction: "outflow" },
+  {
+    id: "txn-7",
+    dayLabel: "14th",
+    payee: "Spotify",
+    amountMilliunits: 11_990,
+    direction: "outflow",
+  },
+  {
+    id: "txn-8",
+    dayLabel: "14th",
+    payee: "Rent",
+    amountMilliunits: 1_500_000,
+    direction: "outflow",
+  },
+  {
+    id: "txn-9",
+    dayLabel: "9th",
+    payee: "Paycheck",
+    amountMilliunits: 498_500,
+    direction: "inflow",
+  },
+  {
+    id: "txn-10",
+    dayLabel: "7th",
+    payee: "Costco",
+    amountMilliunits: 214_080,
+    direction: "outflow",
+  },
+  {
+    id: "txn-11",
+    dayLabel: "4th",
+    payee: "Comcast",
+    amountMilliunits: 85_000,
+    direction: "outflow",
+  },
   {
     id: "txn-12",
     dayLabel: "2nd",
     payee: "City Electric",
-    amountCents: 11_260,
+    amountMilliunits: 112_600,
     direction: "outflow",
   },
 ];
 
 /** February's total budgeted, standing in for every future month's plan. */
-const MONTHLY_PLAN_CENTS = 459_000;
+const MONTHLY_PLAN_MILLIUNITS = 4_590_000;
 
 const future: FutureAllocation[] = [
-  { monthKey: "2024-03", label: "March", budgetedCents: 459_000, targetCents: MONTHLY_PLAN_CENTS },
-  { monthKey: "2024-04", label: "April", budgetedCents: 398_500, targetCents: MONTHLY_PLAN_CENTS },
-  { monthKey: "2024-05", label: "May", budgetedCents: 268_500, targetCents: MONTHLY_PLAN_CENTS },
-  { monthKey: "2024-06", label: "June", budgetedCents: 125_000, targetCents: MONTHLY_PLAN_CENTS },
-  { monthKey: "2024-07", label: "July", budgetedCents: 42_000, targetCents: MONTHLY_PLAN_CENTS },
+  {
+    monthKey: "2024-03",
+    label: "March",
+    budgetedMilliunits: 4_590_000,
+    targetMilliunits: MONTHLY_PLAN_MILLIUNITS,
+  },
+  {
+    monthKey: "2024-04",
+    label: "April",
+    budgetedMilliunits: 3_985_000,
+    targetMilliunits: MONTHLY_PLAN_MILLIUNITS,
+  },
+  {
+    monthKey: "2024-05",
+    label: "May",
+    budgetedMilliunits: 2_685_000,
+    targetMilliunits: MONTHLY_PLAN_MILLIUNITS,
+  },
+  {
+    monthKey: "2024-06",
+    label: "June",
+    budgetedMilliunits: 1_250_000,
+    targetMilliunits: MONTHLY_PLAN_MILLIUNITS,
+  },
+  {
+    monthKey: "2024-07",
+    label: "July",
+    budgetedMilliunits: 420_000,
+    targetMilliunits: MONTHLY_PLAN_MILLIUNITS,
+  },
 ];
 
 /**
@@ -70,16 +151,16 @@ const future: FutureAllocation[] = [
  */
 function buildCalendarCells(): (CalendarDay | null)[] {
   const eventsByDay: Record<number, CalendarDay["events"]> = {
-    1: [{ id: "ev-1", kind: "payday", label: "Payday", amountCents: null }],
-    6: [{ id: "ev-2", kind: "expense", label: "Electric", amountCents: 11_260 }],
-    13: [{ id: "ev-3", kind: "expense", label: "Car Payment", amountCents: 25_000 }],
+    1: [{ id: "ev-1", kind: "payday", label: "Payday", amountMilliunits: null }],
+    6: [{ id: "ev-2", kind: "expense", label: "Electric", amountMilliunits: 112_600 }],
+    13: [{ id: "ev-3", kind: "expense", label: "Car Payment", amountMilliunits: 250_000 }],
     15: [
-      { id: "ev-4", kind: "payday", label: "Payday", amountCents: null },
-      { id: "ev-5", kind: "expense", label: "Rent", amountCents: 150_000 },
-      { id: "ev-6", kind: "expense", label: "Groceries", amountCents: 15_000 },
+      { id: "ev-4", kind: "payday", label: "Payday", amountMilliunits: null },
+      { id: "ev-5", kind: "expense", label: "Rent", amountMilliunits: 1_500_000 },
+      { id: "ev-6", kind: "expense", label: "Groceries", amountMilliunits: 150_000 },
     ],
-    22: [{ id: "ev-7", kind: "expense", label: "Internet", amountCents: 8_500 }],
-    29: [{ id: "ev-8", kind: "payday", label: "Payday", amountCents: null }],
+    22: [{ id: "ev-7", kind: "expense", label: "Internet", amountMilliunits: 85_000 }],
+    29: [{ id: "ev-8", kind: "payday", label: "Payday", amountMilliunits: null }],
   };
 
   const leadingBlanks: (CalendarDay | null)[] = [null, null, null, null];
@@ -103,9 +184,9 @@ export const placeholderBudgetPage: BudgetPageData = {
   budget: {
     id: "budget-demo",
     name: "My Budget",
-    toBeBudgetedCents: 25_000,
-    accountsTotalCents: 1_624_210,
-    debtsTotalCents: 1_842_500,
+    toBeBudgetedMilliunits: 250_000,
+    accountsTotalMilliunits: 16_242_100,
+    debtsTotalMilliunits: 18_425_000,
   },
   month: {
     key: "2024-02",

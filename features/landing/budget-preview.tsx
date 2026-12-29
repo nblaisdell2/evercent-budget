@@ -3,7 +3,7 @@ import { Money } from "@/components/ui/money";
 import { AVAILABLE_PILL_CLASSES } from "@/features/budget/table/available-pill-styles";
 import { MonthsAheadBadge } from "@/features/budget/table/months-ahead-badge";
 import { deriveAvailableState, unfundedFraction } from "@/lib/domain/available-state";
-import type { Cents } from "@/lib/format/currency";
+import type { Milliunits } from "@/lib/format/currency";
 import { cn } from "@/lib/cn";
 
 /**
@@ -17,11 +17,11 @@ import { cn } from "@/lib/cn";
 
 type SampleCategory = {
   name: string;
-  budgeted: Cents;
-  activity: Cents;
-  available: Cents;
+  budgeted: Milliunits;
+  activity: Milliunits;
+  available: Milliunits;
   /** null = no goal, so any positive balance reads as covered. */
-  target: Cents | null;
+  target: Milliunits | null;
   monthsAhead: number;
 };
 
@@ -33,34 +33,34 @@ const GROUPS: SampleGroup[] = [
     categories: [
       {
         name: "Rent",
-        budgeted: 145_000,
-        activity: -145_000,
-        available: 145_000,
-        target: 145_000,
+        budgeted: 1_450_000,
+        activity: -1_450_000,
+        available: 1_450_000,
+        target: 1_450_000,
         monthsAhead: 2,
       },
       {
         name: "Electric",
-        budgeted: 12_000,
-        activity: -12_000,
+        budgeted: 120_000,
+        activity: -120_000,
         available: 0,
-        target: 12_000,
+        target: 120_000,
         monthsAhead: 0,
       },
       {
         name: "Internet",
-        budgeted: 7_000,
-        activity: -7_000,
-        available: 7_000,
-        target: 7_000,
+        budgeted: 70_000,
+        activity: -70_000,
+        available: 70_000,
+        target: 70_000,
         monthsAhead: 5,
       },
       {
         name: "Phone",
-        budgeted: 6_500,
+        budgeted: 65_000,
         activity: 0,
-        available: 6_500,
-        target: 6_500,
+        available: 65_000,
+        target: 65_000,
         monthsAhead: 1,
       },
     ],
@@ -70,26 +70,26 @@ const GROUPS: SampleGroup[] = [
     categories: [
       {
         name: "Groceries",
-        budgeted: 55_000,
-        activity: -13_000,
-        available: 42_000,
-        target: 55_000,
+        budgeted: 550_000,
+        activity: -130_000,
+        available: 420_000,
+        target: 550_000,
         monthsAhead: 0,
       },
       {
         name: "Gas",
-        budgeted: 18_000,
-        activity: -4_120,
-        available: 13_880,
+        budgeted: 180_000,
+        activity: -41_200,
+        available: 138_800,
         target: null,
         monthsAhead: 0,
       },
       {
         name: "Dining out",
-        budgeted: 15_000,
-        activity: -18_640,
-        available: -3_640,
-        target: 15_000,
+        budgeted: 150_000,
+        activity: -186_400,
+        available: -36_400,
+        target: 150_000,
         monthsAhead: 0,
       },
     ],
@@ -99,33 +99,33 @@ const GROUPS: SampleGroup[] = [
     categories: [
       {
         name: "Car insurance",
-        budgeted: 10_200,
+        budgeted: 102_000,
         activity: 0,
-        available: 40_800,
-        target: 61_200,
+        available: 408_000,
+        target: 612_000,
         monthsAhead: 0,
       },
       {
         name: "Gifts",
-        budgeted: 5_000,
+        budgeted: 50_000,
         activity: 0,
-        available: 26_000,
+        available: 260_000,
         target: null,
         monthsAhead: 0,
       },
       {
         name: "Vacation",
-        budgeted: 20_000,
+        budgeted: 200_000,
         activity: 0,
-        available: 115_000,
-        target: 240_000,
+        available: 1_150_000,
+        target: 2_400_000,
         monthsAhead: 0,
       },
     ],
   },
 ];
 
-const sum = (categories: SampleCategory[], pick: (c: SampleCategory) => Cents) =>
+const sum = (categories: SampleCategory[], pick: (c: SampleCategory) => Milliunits) =>
   categories.reduce((total, c) => total + pick(c), 0);
 
 const ROW =
@@ -134,8 +134,8 @@ const ROW =
 
 function SamplePill({ category }: { category: SampleCategory }) {
   const state = deriveAvailableState({
-    availableCents: category.available,
-    targetCents: category.target,
+    availableMilliunits: category.available,
+    targetMilliunits: category.target,
   });
   const unfunded = unfundedFraction(state);
 
@@ -153,7 +153,7 @@ function SamplePill({ category }: { category: SampleCategory }) {
           style={{ width: `${unfunded * 100}%` }}
         />
       )}
-      <Money cents={category.available} className="relative z-10 text-row font-semibold" />
+      <Money amount={category.available} className="relative z-10 text-row font-semibold" />
     </span>
   );
 }
@@ -197,13 +197,13 @@ export function BudgetPreview() {
                 {group.name}
               </span>
               <span data-col="budgeted" className="text-right">
-                <Money cents={sum(group.categories, (c) => c.budgeted)} />
+                <Money amount={sum(group.categories, (c) => c.budgeted)} />
               </span>
               <span data-col="activity" className="text-right">
-                <Money cents={sum(group.categories, (c) => c.activity)} />
+                <Money amount={sum(group.categories, (c) => c.activity)} />
               </span>
               <span data-col="available" className="text-right">
-                <Money cents={sum(group.categories, (c) => c.available)} />
+                <Money amount={sum(group.categories, (c) => c.available)} />
               </span>
             </div>
 
@@ -217,10 +217,10 @@ export function BudgetPreview() {
                   {category.name}
                 </span>
                 <span data-col="budgeted" className="text-right text-fg-primary">
-                  <Money cents={category.budgeted} />
+                  <Money amount={category.budgeted} />
                 </span>
                 <span data-col="activity" className="text-right text-fg-secondary">
-                  <Money cents={category.activity} />
+                  <Money amount={category.activity} />
                 </span>
                 <span data-col="available" className="flex justify-end">
                   <SamplePill category={category} />

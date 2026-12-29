@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { milliunitsToDollars, type Milliunits } from "@/lib/format/currency";
 
 /**
  * "Then let payday do the work": EverCent's automation as the sequence it
@@ -50,16 +51,16 @@ function PayInfo() {
 /* A $5,000 month split by category type, in the Budget Visualizer's own colors
    and order (the --viz-* tokens in globals.css). */
 const SPLIT = [
-  { name: "Debt payments", cents: 45_000, color: "bg-viz-debt" },
-  { name: "Immediate obligations", cents: 200_000, color: "bg-viz-obligations" },
-  { name: "Subscriptions", cents: 60_000, color: "bg-viz-subscriptions" },
-  { name: "True expenses", cents: 20_000, color: "bg-viz-true-expenses" },
-  { name: "Unused", cents: 175_000, color: "bg-viz-unused" },
+  { name: "Debt payments", amount: 450_000, color: "bg-viz-debt" },
+  { name: "Immediate obligations", amount: 2_000_000, color: "bg-viz-obligations" },
+  { name: "Subscriptions", amount: 600_000, color: "bg-viz-subscriptions" },
+  { name: "True expenses", amount: 200_000, color: "bg-viz-true-expenses" },
+  { name: "Unused", amount: 1_750_000, color: "bg-viz-unused" },
 ];
-const INCOME = SPLIT.reduce((sum, s) => sum + s.cents, 0);
-const UNUSED = SPLIT[SPLIT.length - 1].cents;
-const pct = (cents: number) => Math.round((cents / INCOME) * 100);
-const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US")}`;
+const INCOME = SPLIT.reduce((sum, s) => sum + s.amount, 0);
+const UNUSED = SPLIT[SPLIT.length - 1].amount;
+const pct = (amount: number) => Math.round((amount / INCOME) * 100);
+const dollars = (amount: Milliunits) => `$${milliunitsToDollars(amount).toLocaleString("en-US")}`;
 
 function VizStat({ label, value, tone }: { label: string; value: string; tone?: "inflow" }) {
   return (
@@ -82,7 +83,7 @@ function VizStat({ label, value, tone }: { label: string; value: string; tone?: 
 function Visualizer() {
   return (
     <Fragment
-      label={`Income split: ${SPLIT.map((s) => `${pct(s.cents)}% ${s.name.toLowerCase()}`).join(", ")}. ${dollars(INCOME - UNUSED)} of ${dollars(INCOME)} is assigned.`}
+      label={`Income split: ${SPLIT.map((s) => `${pct(s.amount)}% ${s.name.toLowerCase()}`).join(", ")}. ${dollars(INCOME - UNUSED)} of ${dollars(INCOME)} is assigned.`}
     >
       <div className="grid grid-cols-3 gap-2">
         <VizStat label="Total amount" value={dollars(INCOME)} tone="inflow" />
@@ -93,7 +94,7 @@ function Visualizer() {
       <p className="mt-4.5 text-[0.875rem] font-semibold text-fg-primary">By group</p>
       <div className="mt-1.5 flex h-10 overflow-hidden rounded-card">
         {SPLIT.map((s) => (
-          <span key={s.name} className={s.color} style={{ width: `${pct(s.cents)}%` }} />
+          <span key={s.name} className={s.color} style={{ width: `${pct(s.amount)}%` }} />
         ))}
       </div>
 
@@ -102,7 +103,7 @@ function Visualizer() {
           <li key={s.name} className="flex items-center gap-2">
             <span className={cn("size-2.5 shrink-0 rounded-full", s.color)} />
             <span className="min-w-0 flex-1 truncate text-fg-secondary">{s.name}</span>
-            <span className="text-fg-primary tabular-nums">{pct(s.cents)}%</span>
+            <span className="text-fg-primary tabular-nums">{pct(s.amount)}%</span>
           </li>
         ))}
       </ul>

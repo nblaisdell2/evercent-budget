@@ -23,19 +23,23 @@ export type AvailableState =
  * Precedence is top to bottom.
  */
 export function deriveAvailableState(
-  category: Pick<Category, "availableCents" | "targetCents">,
+  category: Pick<Category, "availableMilliunits" | "targetMilliunits">,
 ): AvailableState {
-  const { availableCents, targetCents } = category;
+  const { availableMilliunits, targetMilliunits } = category;
 
-  if (availableCents < 0) return { kind: "overspent" };
-  if (availableCents === 0) return { kind: "zero" };
+  if (availableMilliunits < 0) return { kind: "overspent" };
+  if (availableMilliunits === 0) return { kind: "zero" };
 
   // No goal set, or the goal is met or beaten.
-  if (targetCents === null || targetCents <= 0 || availableCents >= targetCents) {
+  if (
+    targetMilliunits === null ||
+    targetMilliunits <= 0 ||
+    availableMilliunits >= targetMilliunits
+  ) {
     return { kind: "funded" };
   }
 
-  return { kind: "partial", fundedRatio: availableCents / targetCents };
+  return { kind: "partial", fundedRatio: availableMilliunits / targetMilliunits };
 }
 
 /** Fraction of the pill that should render as the amber "not yet funded"

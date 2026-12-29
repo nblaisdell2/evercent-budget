@@ -1,5 +1,5 @@
 import { RailSection } from "@/components/ui/rail-section";
-import { formatCents } from "@/lib/format/currency";
+import { formatMoney } from "@/lib/format/currency";
 import type { FutureAllocation } from "@/lib/domain/types";
 
 /**
@@ -16,13 +16,13 @@ export function FutureBudgetCard({ allocations }: { allocations: FutureAllocatio
         {allocations.map((allocation) => {
           const percent = Math.min(
             100,
-            Math.round((allocation.budgetedCents / allocation.targetCents) * 100),
+            Math.round((allocation.budgetedMilliunits / allocation.targetMilliunits) * 100),
           );
 
           return (
             <li
               key={allocation.monthKey}
-              title={`${percent}% of ${formatCents(allocation.targetCents)} planned`}
+              title={`${percent}% of ${formatMoney(allocation.targetMilliunits)} planned`}
               style={{ ["--funded" as string]: `${percent}%` }}
               className="relative flex h-5 items-center justify-between overflow-hidden rounded-card bg-surface-rail px-1.75 text-detail font-medium text-fg-primary"
             >
@@ -31,7 +31,9 @@ export function FutureBudgetCard({ allocations }: { allocations: FutureAllocatio
                 className="absolute inset-y-0 left-0 w-[var(--funded)] bg-surface-control-strong/35"
               />
               <span className="relative">{allocation.label}</span>
-              <span className="relative tabular-nums">{formatCents(allocation.budgetedCents)}</span>
+              <span className="relative tabular-nums">
+                {formatMoney(allocation.budgetedMilliunits)}
+              </span>
             </li>
           );
         })}

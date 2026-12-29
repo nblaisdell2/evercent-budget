@@ -1,31 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
-  centsSchema,
+  milliunitsSchema,
   idSchema,
   isoDateSchema,
   monthKeySchema,
   nameSchema,
-  nonNegativeCentsSchema,
+  nonNegativeMilliunitsSchema,
 } from "./common";
 
-describe("centsSchema", () => {
-  it("accepts whole cents, including negatives", () => {
+describe("milliunitsSchema", () => {
+  it("accepts whole milliunits, including negatives", () => {
     for (const value of [0, 1, -500, 123_456]) {
-      expect(centsSchema.safeParse(value).success).toBe(true);
+      expect(milliunitsSchema.safeParse(value).success).toBe(true);
     }
   });
 
   it("rejects fractions, text, and amounts too big to store exactly", () => {
     for (const value of [1.5, Number.NaN, "100", Number.MAX_SAFE_INTEGER + 1]) {
-      expect(centsSchema.safeParse(value).success).toBe(false);
+      expect(milliunitsSchema.safeParse(value).success).toBe(false);
     }
   });
 });
 
-describe("nonNegativeCentsSchema", () => {
+describe("nonNegativeMilliunitsSchema", () => {
   it("rejects negative amounts", () => {
-    expect(nonNegativeCentsSchema.safeParse(0).success).toBe(true);
-    expect(nonNegativeCentsSchema.safeParse(-1).success).toBe(false);
+    expect(nonNegativeMilliunitsSchema.safeParse(0).success).toBe(true);
+    expect(nonNegativeMilliunitsSchema.safeParse(-1).success).toBe(false);
   });
 });
 

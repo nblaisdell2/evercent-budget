@@ -1,6 +1,6 @@
-import type { Cents } from "@/lib/format/currency";
+import type { Milliunits } from "@/lib/format/currency";
 
-export type { Cents };
+export type { Milliunits };
 
 /** "2022-02" */
 export type MonthKey = string;
@@ -9,10 +9,10 @@ export interface BudgetSummary {
   id: string;
   name: string;
   /** The zero-based-budgeting figure the whole screen revolves around. */
-  toBeBudgetedCents: Cents;
+  toBeBudgetedMilliunits: Milliunits;
   /** Rolled-up balances for the left rail's section headings. */
-  accountsTotalCents: Cents;
-  debtsTotalCents: Cents;
+  accountsTotalMilliunits: Milliunits;
+  debtsTotalMilliunits: Milliunits;
 }
 
 /**
@@ -41,9 +41,9 @@ export interface CategoryGroup {
   kind: GroupKind;
   /** Rolled-up totals. Fields, not getters — real logic will compute these
    *  server-side, and components must never sum children themselves. */
-  budgetedCents: Cents;
-  activityCents: Cents;
-  availableCents: Cents;
+  budgetedMilliunits: Milliunits;
+  activityMilliunits: Milliunits;
+  availableMilliunits: Milliunits;
   categories: Category[];
 }
 
@@ -51,11 +51,11 @@ export interface Category {
   id: string;
   groupId: string;
   name: string;
-  budgetedCents: Cents;
-  activityCents: Cents;
-  availableCents: Cents;
+  budgetedMilliunits: Milliunits;
+  activityMilliunits: Milliunits;
+  availableMilliunits: Milliunits;
   /** The month's funding goal. null means no goal, so never "partial". */
-  targetCents: Cents | null;
+  targetMilliunits: Milliunits | null;
   /** Months fully funded ahead. > 0 renders the blue badge. */
   monthsAheadFunded: number;
 }
@@ -63,13 +63,13 @@ export interface Category {
 export interface Account {
   id: string;
   name: string;
-  balanceCents: Cents;
+  balanceMilliunits: Milliunits;
 }
 
 export interface Debt {
   id: string;
   name: string;
-  balanceCents: Cents;
+  balanceMilliunits: Milliunits;
 }
 
 export type TransactionDirection = "outflow" | "inflow";
@@ -80,7 +80,7 @@ export interface Transaction {
   dayLabel: string;
   payee: string;
   /** Always positive; `direction` carries the sign. */
-  amountCents: Cents;
+  amountMilliunits: Milliunits;
   direction: TransactionDirection;
 }
 
@@ -88,9 +88,9 @@ export interface FutureAllocation {
   monthKey: MonthKey;
   /** "March" */
   label: string;
-  budgetedCents: Cents;
+  budgetedMilliunits: Milliunits;
   /** That month's whole plan; the bar shows budgeted as a share of this. */
-  targetCents: Cents;
+  targetMilliunits: Milliunits;
 }
 
 export type CalendarEventKind = "payday" | "expense";
@@ -100,7 +100,7 @@ export interface CalendarEvent {
   kind: CalendarEventKind;
   label: string;
   /** null renders no amount (Payday has none in the design). */
-  amountCents: Cents | null;
+  amountMilliunits: Milliunits | null;
 }
 
 export interface CalendarDay {

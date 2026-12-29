@@ -19,7 +19,7 @@ export function TopBar({ budget, month }: { budget: BudgetSummary; month: MonthC
       </div>
 
       <div className="min-w-max basis-[var(--rail-right-w)] py-2 pr-2.5 md:pl-2.5">
-        <ToBeBudgetedCard cents={budget.toBeBudgetedCents} layout="bar" />
+        <ToBeBudgetedCard amount={budget.toBeBudgetedMilliunits} layout="bar" />
       </div>
     </header>
   );

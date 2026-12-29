@@ -1,4 +1,4 @@
-import type { Cents } from "@/lib/format/currency";
+import type { Milliunits } from "@/lib/format/currency";
 import type { CategoryGroup } from "@/lib/domain/types";
 import { toggleAll, toggleCategory, toggleGroup, type SelectedIds } from "@/lib/domain/selection";
 
@@ -16,7 +16,7 @@ export interface TableState {
   selectedRowIds: SelectedIds;
   editingCellId: EditingCellId | null;
   /** Local edits layered over the placeholder data, keyed by cellId. */
-  edits: Record<EditingCellId, Cents>;
+  edits: Record<EditingCellId, Milliunits>;
 }
 
 export const initialTableState: TableState = {
@@ -34,7 +34,7 @@ export type TableAction =
   | { type: "toggleCategorySelected"; categoryId: string }
   | { type: "toggleAllSelected"; groups: CategoryGroup[] }
   | { type: "startEdit"; rowId: string; column: EditableColumn }
-  | { type: "commitEdit"; rowId: string; column: EditableColumn; cents: Cents }
+  | { type: "commitEdit"; rowId: string; column: EditableColumn; amount: Milliunits }
   | { type: "cancelEdit" };
 
 /**
@@ -85,7 +85,7 @@ export function tableReducer(state: TableState, action: TableAction): TableState
         editingCellId: null,
         edits: {
           ...state.edits,
-          [cellId(action.rowId, action.column)]: action.cents,
+          [cellId(action.rowId, action.column)]: action.amount,
         },
       };
 

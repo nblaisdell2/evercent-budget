@@ -9,11 +9,11 @@ import { z } from "zod";
  * can validate forms with the exact same rules before sending them.
  */
 
-/** Money: whole cents, never fractional dollars. 2^53 cents is about $90 trillion. */
-export const centsSchema = z.int({ error: "Amount must be a whole number of cents." });
+/** Money: whole milliunits ($1.00 = 1000), never fractional dollars. 2^53 is about $9 trillion. */
+export const milliunitsSchema = z.int({ error: "Amount must be a whole number of milliunits." });
 
 /** Money that can't be negative, such as a goal or a transaction amount. */
-export const nonNegativeCentsSchema = centsSchema.nonnegative({
+export const nonNegativeMilliunitsSchema = milliunitsSchema.nonnegative({
   error: "Amount can't be negative.",
 });
 

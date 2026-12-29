@@ -119,8 +119,16 @@ export function BudgetTable({ groups }: { groups: CategoryGroup[] }) {
                     key={category.id}
                     category={category}
                     selected={Boolean(state.selectedRowIds[category.id])}
-                    budgetedCents={effective(category.id, "budgeted", category.budgetedCents)}
-                    availableCents={effective(category.id, "available", category.availableCents)}
+                    budgetedMilliunits={effective(
+                      category.id,
+                      "budgeted",
+                      category.budgetedMilliunits,
+                    )}
+                    availableMilliunits={effective(
+                      category.id,
+                      "available",
+                      category.availableMilliunits,
+                    )}
                     editingCellId={state.editingCellId}
                     onToggleSelected={() =>
                       dispatch({ type: "toggleCategorySelected", categoryId: category.id })
@@ -128,8 +136,8 @@ export function BudgetTable({ groups }: { groups: CategoryGroup[] }) {
                     onStartEdit={(column) =>
                       dispatch({ type: "startEdit", rowId: category.id, column })
                     }
-                    onCommitEdit={(column, cents) =>
-                      dispatch({ type: "commitEdit", rowId: category.id, column, cents })
+                    onCommitEdit={(column, amount) =>
+                      dispatch({ type: "commitEdit", rowId: category.id, column, amount })
                     }
                     onCancelEdit={() => dispatch({ type: "cancelEdit" })}
                   />

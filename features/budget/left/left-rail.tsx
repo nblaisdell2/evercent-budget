@@ -15,17 +15,17 @@ import { NavList } from "./nav-list";
  */
 function BalanceRow({
   name,
-  cents,
+  amount,
   tone,
 }: {
   name: string;
-  cents: number;
+  amount: number;
   tone: "neutral" | "debt";
 }) {
   return (
     <div className="flex h-6.5 items-center justify-between gap-2 border-b border-border-rule pr-2 pl-5.5 text-row font-medium text-fg-secondary last:border-b-0 hover:bg-surface-control">
       <span className="truncate">{name}</span>
-      <Money cents={cents} className={tone === "debt" ? "text-money-owed" : undefined} />
+      <Money amount={amount} className={tone === "debt" ? "text-money-owed" : undefined} />
     </div>
   );
 }
@@ -61,15 +61,15 @@ export function LeftRail({
           <div className="p-1.5">
             <MonthStepper month={month} layout="panel" />
           </div>
-          <ToBeBudgetedCard cents={budget.toBeBudgetedCents} layout="panel" />
+          <ToBeBudgetedCard amount={budget.toBeBudgetedMilliunits} layout="panel" />
         </section>
 
-        <RailSection title="Accounts" summary={<Money cents={budget.accountsTotalCents} />}>
+        <RailSection title="Accounts" summary={<Money amount={budget.accountsTotalMilliunits} />}>
           {accounts.map((account) => (
             <BalanceRow
               key={account.id}
               name={account.name}
-              cents={account.balanceCents}
+              amount={account.balanceMilliunits}
               tone="neutral"
             />
           ))}
@@ -77,10 +77,15 @@ export function LeftRail({
 
         <RailSection
           title="Debts"
-          summary={<Money cents={budget.debtsTotalCents} className="text-money-owed" />}
+          summary={<Money amount={budget.debtsTotalMilliunits} className="text-money-owed" />}
         >
           {debts.map((debt) => (
-            <BalanceRow key={debt.id} name={debt.name} cents={debt.balanceCents} tone="debt" />
+            <BalanceRow
+              key={debt.id}
+              name={debt.name}
+              amount={debt.balanceMilliunits}
+              tone="debt"
+            />
           ))}
         </RailSection>
 

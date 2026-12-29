@@ -1,0 +1,1035 @@
+// =============================================================================
+// EVERCENT — BUDGETING SCHEMA (v3)
+// =============================================================================
+// YNAB-style envelope budgeting, plus Evercent's plan and payday automation.
+// - One owner per budget for now; budget_members is ready for sharing later
+// - Manual entry, plus the one-time YNAB import (import_id dedupes its rows)
+// - Money is bigint milliunits (1.00 = 1000), signed: + inflow / - outflow
+//
+// WHAT EXISTS
+//   Built (EV-21, batch 1)  users, budgets, budget_members, accounts,
+//                           category_groups, categories, payees, transactions,
+//                           transaction_splits, scheduled_transactions,
+//                           scheduled_transaction_splits,
+//                           monthly_category_budgets, category_targets,
+//                           category_plans
+//                           -> db/migrations/0003 to 0006
+//   Later (batch 2)         pay_schedules, automation_runs,
+//                           automation_run_exclusions,
+//                           automation_run_categories,
+//                           automation_run_postings, account_debt_terms
+//   Later (EV-20)           subscriptions, users.stripe_customer_id
+//
+// CHANGES FROM v2
+//   ids          bigserial numbers, not UUIDs
+//   deleting     every table has its own cascading link to budgets, so deleting
+//                a budget (or a person's account, EV-56) removes everything
+//   users        matches the live table; timezone is optional for now
+//   accounts     name is unique per budget, ignoring letter case
+//   targets      a regular expense must have a repeat interval
+//   pay          a pay schedule must have its payday(s)
+//   sync         sync_version has no default; neither does budget_members.role
+//   index        transactions by (budget_id, date), for a month's activity
+//   automation   locks 5 minutes ahead; failed and cancelled runs no longer
+//                stop the next one; is_manual, attempt_count and
+//                summary_email_sent_at added
+//   billing      subscriptions added
+// =============================================================================
+//
+// CONVENTIONS (things DBML cannot draw — implement in migrations)
+// -----------------------------------------------------------------------------
+// ids         Numbers from the database (bigserial). An offline client can't
+//             make these up itself; if offline entry is ever added, give the
+//             rows it creates a separate client-made key. EV-102 decides how a
+//             retried create is recognized.
+// sync        budgets.server_knowledge is incremented on every write inside a
+//             budget. The written row stores that value in sync_version.
+//             Client pull: WHERE budget_id = $1 AND sync_version > $last_seen
+//             sync_version has no default, so a write that forgets it fails
+//             instead of creating a row that never syncs.
+// deletes     Budget-scoped rows are never hard-deleted one by one; set
+//             deleted_at so the deletion syncs. Unique indexes marked
+//             "Partial" in their note need WHERE deleted_at IS NULL (or the
+//             stated condition).
+//             The exception is a whole budget: DELETE FROM budgets cascades to
+//             every row in it. To delete a person, delete the budgets they own
+//             and then the user (the database refuses the other order).
+// natural PKs monthly_category_budgets, category_targets, category_plans,
+//             account_debt_terms and the automation detail tables use
+//             natural primary keys, so saving the same thing twice cannot
+//             create duplicates. Writes upsert on the key, and re-adding a
+//             deleted row revives it.
+// budget_id   Child tables carry budget_id and reference parents by
+//             (budget_id, id), so a row can never point into another budget.
+//             Parents expose a unique (budget_id, id) index for this. These
+//             links do not cascade: an account that has transactions cannot be
+//             hard-deleted.
+// checks      A CHECK passes when its result is unknown (NULL), so a required
+//             column is always tested with IS NOT NULL as well.
+// transfers   transfer_transaction_id / transfer_split_id foreign keys must
+//             be DEFERRABLE INITIALLY DEFERRED (both sides insert together).
+// timestamps  timestamptz everywhere; updated_at maintained by a trigger.
+// automation  Server-only. Clients read automation tables but never write
+//             runs, run categories or postings.
+// conflicts   Clients send each change with the sync_version it was based
+//             on; the server rejects it if the row changed since (e.g. an
+//             automation run posted to that category/month) and the client
+//             re-fetches and re-applies. Never last-write-wins.
+// later rules Need more than one row to check, so they come with the story
+//             that builds them: split lines add up to the total (EV-33), which
+//             transactions may have no category (EV-27, EV-31), reconciled
+//             rows are locked (EV-108).
+// extensions  citext (account and payee names).
+// =============================================================================
+
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+Enum account_type {
+  checking
+  savings
+  cash
+  credit_card
+  line_of_credit
+  other_asset
+  other_liability
+  mortgage
+  auto_loan
+  student_loan
+  personal_loan
+  medical_debt
+  other_debt
+}
+
+Enum transaction_status {
+  pending
+  cleared
+  reconciled
+}
+
+Enum target_type {
+  regular_expense    // "Regular Expenses" - recurring, every N months/years
+  upcoming_expense   // "Upcoming Expenses" - save a total by a date
+}
+
+Enum frequency_unit {
+  month
+  year
+}
+
+Enum budget_member_role {
+  owner
+  editor
+  viewer
+}
+
+Enum category_group_system_type {
+  internal               // hidden group holding Inflow: Ready to Assign
+  credit_card_payments   // holds one payment category per credit card
+}
+
+Enum category_system_type {
+  ready_to_assign        // "Inflow: Ready to Assign" - income lands here
+  credit_card_payment    // one per credit card / line of credit account
+}
+
+Enum payee_system_type {
+  starting_balance
+  reconciliation_adjustment
+  manual_balance_adjustment
+}
+
+Enum pay_frequency {
+  weekly
+  every_2_weeks
+  twice_a_month    // e.g. the 15th and the last day of the month
+  monthly
+}
+
+Enum automation_run_status {
+  scheduled   // upcoming; editable until 5 minutes before scheduled_for
+  locked      // the job has started it; amounts frozen
+  posted      // amounts written to monthly_category_budgets
+  cancelled   // user turned automation off or skipped this run
+  failed      // nothing was posted; see error_message. Retried by the job
+}
+
+Enum subscription_tier {
+  budget
+  full
+}
+
+Enum billing_interval {
+  month
+  year
+}
+
+Enum subscription_status {   // Stripe's own statuses, unchanged
+  trialing
+  active
+  past_due             // still has access for 7 days, see past_due_since
+  canceled
+  unpaid
+  incomplete
+  incomplete_expired
+  paused
+}
+
+Enum schedule_frequency {
+  never              // one-time
+  daily
+  weekly
+  every_other_week
+  twice_a_month
+  every_4_weeks
+  monthly
+  every_other_month
+  every_3_months
+  every_4_months
+  twice_a_year
+  yearly
+  every_other_year
+}
+
+
+// -----------------------------------------------------------------------------
+// USERS, BUDGETS & MEMBERSHIP
+// -----------------------------------------------------------------------------
+
+Table users {
+  id bigserial [pk]
+  clerk_user_id text [not null, unique, note: 'Clerk user ID (the JWT sub claim). Maps a signed-in session to this row']
+  email text [note: 'Copy of the Clerk primary email']
+  name text
+  created_at timestamptz [not null, default: `now()`]
+  last_seen_at timestamptz [not null, default: `now()`]
+  timezone varchar(64) [note: 'IANA name, e.g. America/New_York. Set from the device. NULL until then, because sign-up does not send it yet; anything that needs "today" must ask for it first']
+  default_budget_id bigint [note: 'Budget opened by default (was EV_User.DefaultBudgetID). Must be one the user is a member of (app rule). Cleared if that budget is deleted']
+  stripe_customer_id text [unique, note: 'NOT BUILT YET: added by EV-20. Set the first time the user subscribes, then reused']
+
+  indexes {
+    default_budget_id
+  }
+
+  Note: '''
+  Authentication is handled by Clerk; this table holds app-specific data.
+  Not budget-scoped, so it does not take part in budget sync.
+  The timezone decides "today", the current budget month, and when
+  scheduled transactions come due.
+  '''
+}
+
+Table subscriptions {
+  id bigserial [pk]
+  user_id bigint [not null, unique, note: 'One row per user, updated in place']
+  stripe_customer_id text [not null, note: 'Finds the row when Stripe sends an event']
+  stripe_subscription_id text [not null, unique]
+  tier subscription_tier [not null, note: 'budget or full. The trial is Full']
+  billing_interval billing_interval [not null]
+  status subscription_status [not null]
+  trial_end timestamptz
+  current_period_end timestamptz
+  cancel_at_period_end boolean [not null, default: false]
+  past_due_since timestamptz [note: 'When the payment first failed. Access ends 7 days later even if Stripe has not cancelled yet']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    stripe_customer_id
+  }
+
+  checks {
+    `status <> 'past_due' OR past_due_since IS NOT NULL` [name: 'subscriptions_past_due_since']
+  }
+
+  Note: '''
+  NOT BUILT YET: comes with EV-20.
+  A copy of what Stripe says, written only by the shared sync function, so the
+  app never calls Stripe to decide who has access. Belongs to a user, not a
+  budget, so it does not take part in budget sync. Deleted with the user.
+  A later "source" column (stripe, app_store, play_store) can be added for
+  subscriptions bought in the phone app.
+  '''
+}
+
+Table budgets {
+  id bigserial [pk]
+  name varchar(255) [not null]
+  start_month date [not null, note: 'First day of the first month. Transactions dated earlier count toward this month (YNAB rule)']
+  currency_code char(3) [not null, default: 'USD', note: 'ISO 4217']
+  number_format varchar(20) [not null, default: '123,456.78', note: 'Example-format string, as in the YNAB API currency_format']
+  date_format varchar(20) [not null, default: 'MM/DD/YYYY', note: 'As in the YNAB API date_format']
+  months_ahead_target int [not null, default: 6, note: 'Evercent: how many months ahead regular expenses should be funded (was MonthsAheadTarget)']
+  server_knowledge bigint [not null, default: 0, note: 'Per-budget change counter; incremented on every write to any row in this budget']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  checks {
+    `extract(day from start_month) = 1` [name: 'budgets_start_month_first_day']
+    `months_ahead_target >= 1` [name: 'budgets_months_ahead_positive']
+  }
+
+  Note: 'Top-level container. Users cannot navigate to months before start_month. Ownership lives in budget_members.'
+}
+
+Table budget_members {
+  budget_id bigint [not null]
+  user_id bigint [not null]
+  role budget_member_role [not null, note: 'No default, so nobody becomes an owner by accident']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, user_id) [pk]
+    user_id
+    budget_id [unique, name: 'budget_members_one_owner', note: 'Partial: WHERE role = owner AND deleted_at IS NULL']
+    (budget_id, sync_version)
+  }
+
+  Note: 'Every authorization check goes through this table. v1 creates exactly one owner row per budget; editor/viewer are reserved for sharing later.'
+}
+
+
+// -----------------------------------------------------------------------------
+// ACCOUNTS
+// -----------------------------------------------------------------------------
+
+Table accounts {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  name citext [not null, note: 'Unique within the budget, whatever the letter case. 1-255 characters']
+  account_type account_type [not null]
+  is_on_budget boolean [not null, note: 'Budget account vs tracking account. App defaults it from account_type; debt types can never be on budget']
+  is_closed boolean [not null, default: false, note: 'Can only close at a zero balance (app rule)']
+  display_order int [not null, default: 0]
+  last_reconciled_at timestamptz
+  note text [note: 'Free-text account note (kept for YNAB import parity)']
+  debt_original_balance bigint [note: 'Debt types only. Principal at origination (milliunits)']
+  debt_start_date date [note: 'Debt types only. Origination date, for amortization']
+  debt_term_months int [note: 'Debt types only. Original term, for amortization']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (budget_id, name) [unique, name: 'accounts_name_unique', note: 'Partial: WHERE deleted_at IS NULL']
+    (budget_id, display_order)
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `char_length(name) BETWEEN 1 AND 255` [name: 'accounts_name_length']
+    `NOT is_on_budget OR account_type IN ('checking', 'savings', 'cash', 'credit_card', 'line_of_credit')` [name: 'accounts_on_budget_types']
+    `account_type IN ('mortgage', 'auto_loan', 'student_loan', 'personal_loan', 'medical_debt', 'other_debt') OR (debt_original_balance IS NULL AND debt_start_date IS NULL AND debt_term_months IS NULL)` [name: 'accounts_debt_fields_only_on_debt']
+  }
+
+  Note: '''
+  Balances are computed from transactions (no stored balance):
+  - working balance = SUM(amount) of non-deleted transactions
+  - cleared balance = same, WHERE status IN (cleared, reconciled)
+  - uncleared balance = same, WHERE status = pending
+  Budget accounts (is_on_budget) feed Ready to Assign. Credit cards and
+  lines of credit are budget accounts with a linked payment category.
+  Tracking accounts do not affect the budget.
+  Every account has one transfer payee (payees.transfer_account_id).
+  '''
+}
+
+Table account_debt_terms {
+  budget_id bigint [not null]
+  account_id bigint [not null]
+  effective_date date [not null]
+  interest_rate numeric(7,4) [note: 'APR as a percent, e.g. 6.8750']
+  minimum_payment bigint [note: 'Milliunits']
+  escrow_amount bigint [note: 'Milliunits']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (account_id, effective_date) [pk]
+    (budget_id, sync_version)
+  }
+
+  Note: 'NOT BUILT YET (batch 2). Dated history of loan terms, because rates, payments and escrow change over time (same shape as the YNAB API debt_* maps). Feeds a future amortization view.'
+}
+
+
+// -----------------------------------------------------------------------------
+// CATEGORY GROUPS & CATEGORIES
+// -----------------------------------------------------------------------------
+
+Table category_groups {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  name varchar(255) [not null]
+  display_order int [not null, default: 0]
+  system_type category_group_system_type [note: 'NULL for user groups. System groups cannot be deleted']
+  is_hidden boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (budget_id, display_order)
+    (budget_id, system_type) [unique, note: 'One of each system group per budget. NULLs are distinct, so user groups are unaffected']
+    (budget_id, sync_version)
+  }
+}
+
+Table categories {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  category_group_id bigint [not null]
+  name varchar(255) [not null]
+  display_order int [not null, default: 0]
+  system_type category_system_type [note: 'NULL for user categories. System categories cannot be deleted']
+  linked_account_id bigint [note: 'Credit card payment categories only: the card (or line of credit) they pay']
+  is_hidden boolean [not null, default: false]
+  note text [note: 'Free-text category note (kept for YNAB import parity)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (category_group_id, display_order)
+    linked_account_id [unique]
+    budget_id [unique, name: 'categories_one_ready_to_assign', note: 'Partial: WHERE system_type = ready_to_assign']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `(system_type IS NOT DISTINCT FROM 'credit_card_payment') = (linked_account_id IS NOT NULL)` [name: 'categories_payment_link']
+  }
+
+  Note: '''
+  Deleting a category that has transactions requires moving its history
+  (transactions, splits, scheduled transactions, budgeted amounts) to another
+  category first, as in YNAB; then deleted_at is set. Clear any
+  payees.default_category_id that pointed at it.
+  '''
+}
+
+
+// -----------------------------------------------------------------------------
+// MONTHLY BUDGET ASSIGNMENTS
+// -----------------------------------------------------------------------------
+
+Table monthly_category_budgets {
+  budget_id bigint [not null]
+  category_id bigint [not null]
+  month date [not null, note: 'First day of month']
+  budgeted bigint [not null, default: 0, note: 'Milliunits assigned this month']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  sync_version bigint [not null]
+
+  indexes {
+    (category_id, month) [pk]
+    (budget_id, month)
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `extract(day from month) = 1` [name: 'mcb_month_first_day']
+  }
+
+  Note: '''
+  Only months with an assignment have a row. Rows are never deleted:
+  un-assigning sets budgeted = 0 (so no deleted_at here).
+  Upsert on (category_id, month). Assigning in future months is allowed.
+  Available, activity and Ready to Assign are computed (see bottom).
+  '''
+}
+
+
+// -----------------------------------------------------------------------------
+// TARGETS
+// -----------------------------------------------------------------------------
+
+Table category_targets {
+  budget_id bigint [not null]
+  category_id bigint [pk]
+  target_type target_type [not null]
+  amount bigint [not null, note: 'Regular: amount needed each cycle. Upcoming: total to save. Milliunits']
+  target_date date [note: 'Regular (required): a known due date; the next due date is calculated from it and the frequency, never stored. Upcoming (optional): date the full amount is needed']
+  frequency_unit frequency_unit [note: 'Regular only (required): month or year']
+  frequency_interval int [note: 'Regular only (required): every N months/years (was expense_frequency_months)']
+  start_month date [not null, note: 'Month the target was created; used to count months of funding (was expense_start_month)']
+  multiple_transactions boolean [not null, default: false, note: 'Spent several times a month, e.g. gas or groceries (was MultipleTransactions)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `amount > 0` [name: 'targets_amount_positive']
+    `(target_type = 'regular_expense' AND target_date IS NOT NULL AND frequency_unit IS NOT NULL AND frequency_interval IS NOT NULL AND frequency_interval >= 1) OR (target_type = 'upcoming_expense' AND frequency_unit IS NULL AND frequency_interval IS NULL)` [name: 'targets_fields_match_type']
+    `extract(day from start_month) = 1` [name: 'targets_start_month_first_day']
+  }
+
+  Note: '''
+  At most one target per category (category_id is the key). Removing a target
+  sets deleted_at; adding one again revives the row.
+  Each cycle sets aside a fresh amount (never "refill up to"), so a category
+  can be funded several cycles ahead.
+
+  Regular: amount 100000, frequency month x 1, target_date 2027-02-01
+    -> need 100.00 every month, next due Feb 1
+  Upcoming, by date: amount 1200000, target_date 2027-12-01
+    -> in January that is 11 months away, so about 109.09 per month
+  Upcoming, by monthly amount: amount 1200000, target_date NULL,
+    category_plans.monthly_amount 100000
+    -> 100.00 per month; Evercent works out when the total is reached
+  '''
+}
+
+
+Table category_plans {
+  budget_id bigint [not null]
+  category_id bigint [pk]
+  monthly_amount bigint [not null, default: 0, note: 'Per-month amount for categories without a regular-expense target, and for upcoming expenses with no date (was CategoryAmount)']
+  extra_amount bigint [not null, default: 0, note: 'Added on top every month; never changed by target math (was ExtraAmount)']
+  is_excluded boolean [not null, default: false, note: 'Left out of the Budget Helper and automation; settings are kept (was EV_ExcludedCategories and IncludeOnChart)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `monthly_amount >= 0 AND extra_amount >= 0` [name: 'plans_amounts_not_negative']
+  }
+
+  Note: '''
+  Evercent Budget Helper settings, one row per category (was
+  EV_CategoryDetails). A category with no row uses the defaults, so new
+  categories are included automatically. Rows are never deleted (exclude
+  instead), so there is no deleted_at. Upsert on category_id.
+  For a category with a regular_expense target, the monthly amount is
+  calculated from the target and monthly_amount is ignored.
+  '''
+}
+
+
+// -----------------------------------------------------------------------------
+// PAYEES
+// -----------------------------------------------------------------------------
+
+Table payees {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  name citext [not null, note: 'citext: unique regardless of letter case']
+  default_category_id bigint [note: 'Auto-fills the category when this payee is picked']
+  transfer_account_id bigint [note: 'Set on the transfer payee of that account ("Transfer : Savings"). App keeps the name in step with the account name']
+  system_type payee_system_type [note: 'Starting Balance and the adjustment payees']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (budget_id, name) [unique, note: 'Partial: WHERE deleted_at IS NULL']
+    transfer_account_id [unique]
+    (budget_id, system_type) [unique, note: 'One of each system payee per budget. NULLs are distinct, so user payees are unaffected']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `transfer_account_id IS NULL OR system_type IS NULL` [name: 'payees_one_kind']
+    `transfer_account_id IS NULL OR default_category_id IS NULL` [name: 'payees_transfer_no_default_category']
+  }
+}
+
+
+// -----------------------------------------------------------------------------
+// TRANSACTIONS & SPLITS
+// -----------------------------------------------------------------------------
+
+Table transactions {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  account_id bigint [not null]
+  date date [not null]
+  entered_at timestamptz [not null, note: 'When the user saved it. Orders transactions on the same date']
+  amount bigint [not null, note: 'Milliunits; + inflow, - outflow. For a split, the total']
+  payee_id bigint [note: 'A transfer uses the other account\'s transfer payee']
+  category_id bigint [note: 'NULL only for split parents, transfers between two budget accounts, transactions on tracking accounts, and a card\'s starting debt (EV-27)']
+  memo text
+  status transaction_status [not null, default: 'pending']
+  transfer_transaction_id bigint [note: 'Other side of a transfer when that side is a whole transaction']
+  transfer_split_id bigint [note: 'Other side of a transfer when that side is one line of a split']
+  scheduled_transaction_id bigint [note: 'Schedule this occurrence was created from']
+  scheduled_for date [note: 'Occurrence date it was created for; stays fixed if the user edits date']
+  import_id varchar(100) [note: 'Dedupe key for imported rows']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (account_id, date, entered_at) [note: 'Register order and running balance. Partial: WHERE deleted_at IS NULL']
+    (category_id, date) [note: 'Category activity. Partial: WHERE deleted_at IS NULL']
+    (budget_id, date) [note: 'A month across the whole budget: the Activity card and reports. Partial: WHERE deleted_at IS NULL']
+    payee_id
+    transfer_transaction_id [unique]
+    transfer_split_id [unique]
+    (account_id, import_id) [unique, note: 'Not partial on deleted_at, so a deleted import does not come back on re-import']
+    (scheduled_transaction_id, scheduled_for) [unique, note: 'Stops the same occurrence being created twice']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `transfer_transaction_id IS NULL OR transfer_split_id IS NULL` [name: 'transactions_one_transfer_side']
+    `transfer_transaction_id <> id` [name: 'transactions_not_own_transfer']
+    `(scheduled_transaction_id IS NULL) = (scheduled_for IS NULL)` [name: 'transactions_schedule_pair']
+  }
+
+  Note: '''
+  Every row is one line in an account register. There are no
+  uncategorized transactions: category_id is required except for split
+  parents, transfers between two budget accounts, tracking accounts, and the
+  starting balance of a card that begins with debt
+  (enforced in app/trigger, since it depends on the account).
+  A transfer from a budget account to a tracking account keeps a category
+  on the budget side.
+
+  Splits: the parent holds the total and category_id = NULL; its lines are in
+  transaction_splits and must sum to amount (deferred constraint trigger).
+
+  Transfers: two rows, each pointing at the other (or at a split line).
+  Amounts mirror each other; editing or deleting one side updates the other.
+
+  Credit card spending is never stored as extra rows; it is computed (see bottom).
+  Order in a register: date, entered_at, id.
+  '''
+}
+
+Table transaction_splits {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  transaction_id bigint [not null]
+  amount bigint [not null, note: 'Milliunits; same sign rules as transactions']
+  category_id bigint [note: 'NULL only when this line is a transfer between two budget accounts']
+  payee_id bigint [note: 'Optional; NULL inherits the parent payee. A transfer payee makes this line a transfer']
+  memo text
+  transfer_transaction_id bigint [note: 'Other side of the transfer, a whole transaction in the other account']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    transaction_id
+    category_id
+    transfer_transaction_id [unique]
+    (budget_id, sync_version)
+  }
+
+  Note: 'Lines of a split transaction (YNAB subtransactions). Never shown in the register on their own.'
+}
+
+
+// -----------------------------------------------------------------------------
+// SCHEDULED TRANSACTIONS
+// -----------------------------------------------------------------------------
+
+Table scheduled_transactions {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  account_id bigint [not null]
+  date_first date [not null]
+  date_next date [not null]
+  frequency schedule_frequency [not null]
+  amount bigint [not null, note: 'Milliunits; + inflow, - outflow. For a split, the total']
+  payee_id bigint [note: 'A transfer payee makes this a scheduled transfer']
+  category_id bigint [note: 'NULL for split schedules and transfers between two budget accounts']
+  memo text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (budget_id, date_next) [note: 'Finds schedules that are due. Partial: WHERE deleted_at IS NULL']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `date_next >= date_first` [name: 'scheduled_dates_order']
+  }
+
+  Note: '''
+  A template for recurring transactions. When an occurrence comes due (in the
+  owner's timezone), a real transaction is created with
+  scheduled_transaction_id + scheduled_for, and date_next advances.
+  A "never" schedule is deleted after its one occurrence.
+  '''
+}
+
+Table scheduled_transaction_splits {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  scheduled_transaction_id bigint [not null]
+  amount bigint [not null]
+  category_id bigint
+  payee_id bigint
+  memo text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    scheduled_transaction_id
+    (budget_id, sync_version)
+  }
+}
+
+
+// -----------------------------------------------------------------------------
+// EVERCENT: PAY SCHEDULES & PAYDAY AUTOMATION
+// -----------------------------------------------------------------------------
+
+Table pay_schedules {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  name varchar(255) [not null, default: 'Paycheck']
+  monthly_income bigint [not null, note: 'Rough net income per month (was MonthlyIncome). Per-paycheck amount is calculated from it and the frequency']
+  frequency pay_frequency [not null]
+  anchor_date date [note: 'Any known paydate; required except for twice_a_month. The next paydate is calculated from it, never stored (replaces NextPaydate)']
+  first_pay_day smallint [note: 'twice_a_month only (required): day of month, 1-31 (31 = last day)']
+  second_pay_day smallint [note: 'twice_a_month only (required): day of month, 1-31 (31 = last day)']
+  run_time time [not null, default: '09:00', note: 'Local time of day (owner timezone) automation runs on payday; top of the hour. Default 9:00 AM']
+  automation_enabled boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `monthly_income >= 0` [name: 'pay_income_not_negative']
+    `(frequency = 'twice_a_month' AND anchor_date IS NULL AND first_pay_day IS NOT NULL AND second_pay_day IS NOT NULL AND first_pay_day BETWEEN 1 AND 31 AND second_pay_day BETWEEN 1 AND 31 AND first_pay_day < second_pay_day) OR (frequency <> 'twice_a_month' AND anchor_date IS NOT NULL AND first_pay_day IS NULL AND second_pay_day IS NULL)` [name: 'pay_fields_match_frequency']
+    `extract(minute from run_time) = 0 AND extract(second from run_time) = 0` [name: 'pay_run_time_on_the_hour']
+  }
+
+  Note: '''
+  NOT BUILT YET (batch 2).
+  Replaces the pay fields of EV_UserBudget. The table allows several per
+  budget (two jobs, or a joint budget later); the v1 UI can show just one.
+
+  A schedule always has its payday(s): the database rejects one without. A new
+  budget simply has no row here until the person enters their pay details, so
+  "not set up yet" is the missing row, never a half-filled one.
+  '''
+}
+
+Table automation_runs {
+  id bigserial [pk]
+  budget_id bigint [not null]
+  pay_schedule_id bigint [not null]
+  paydate date [not null, note: 'Payday this run belongs to']
+  scheduled_for timestamptz [not null, note: 'paydate + run_time in the owner timezone; the user can move the upcoming run']
+  status automation_run_status [not null, default: 'scheduled']
+  is_manual boolean [not null, default: false, note: 'True when the user pressed Run Now instead of waiting for payday']
+  attempt_count int [not null, default: 0, note: 'Times the job has tried to post it. Stops retrying after 3']
+  income_per_paycheck bigint [note: 'Snapshot taken at lock']
+  locked_at timestamptz
+  posted_at timestamptz
+  summary_email_sent_at timestamptz [note: 'NULL = not sent. Set once the email service accepts it, so the job can see which runs still need one']
+  error_message text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  sync_version bigint [not null]
+
+  indexes {
+    (budget_id, id) [unique, note: 'Target for composite foreign keys']
+    (pay_schedule_id, paydate) [unique]
+    pay_schedule_id [unique, name: 'automation_runs_one_open_run', note: 'Partial: WHERE status IN (scheduled, locked)']
+    (status, scheduled_for) [note: 'Hourly job: runs that are due, runs left locked, and failed runs to retry']
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `status IN ('failed', 'cancelled') OR (status IN ('locked', 'posted')) = (locked_at IS NOT NULL)` [name: 'runs_locked_at_matches_status']
+    `(status = 'posted') = (posted_at IS NOT NULL)` [name: 'runs_posted_at_matches_status']
+    `summary_email_sent_at IS NULL OR posted_at IS NOT NULL` [name: 'runs_email_only_after_posting']
+  }
+
+  Note: '''
+  NOT BUILT YET (batch 2).
+  Replaces EV_AutomationRunTimes, and the Locked / LockedFrontend / Past
+  copies (a run now changes status instead of being copied between tables).
+  Only the next run per pay schedule exists ahead of time. Runs are never
+  deleted (cancel instead).
+
+  Editing stops 5 minutes before scheduled_for. The job only runs on the hour,
+  so this is checked against the clock when the user saves (now() <
+  scheduled_for - 5 minutes), not by a status change.
+
+  Lifecycle (hourly job, or Run Now):
+  1. scheduled -> locked when due: calculate amounts, write
+     automation_run_categories + automation_run_postings (exclusions become
+     is_included = false), snapshot income_per_paycheck.
+  2. locked -> posted straight after: in ONE database transaction, add each
+     included posting to monthly_category_budgets, record budgeted_before /
+     budgeted_after, set posted_at. All or nothing.
+  3. On error: status failed + error_message, attempt_count + 1; nothing is
+     half-posted. The job retries a failed run on its next pass, up to 3
+     attempts, going straight from failed to posted. A run left locked by a
+     crash is picked up the same way.
+  4. After posting, send the summary email and set summary_email_sent_at. The
+     job also picks up posted runs where it is still NULL.
+
+  Automation never stops by itself:
+  - When a run is posted, failed or skipped, the following paydate's run is
+    created in the same database transaction.
+  - As a safety net, every pass of the job creates the next run for any
+    schedule with automation on and no scheduled or locked run.
+  - Turning automation off cancels the open run and creates none. Turning it
+    back on reuses that paydate's cancelled run (status back to scheduled) if
+    the paydate is still ahead, because (pay_schedule_id, paydate) is unique.
+
+  Run Now posts the upcoming run early with is_manual = true, so that payday is
+  not funded twice.
+  '''
+}
+
+Table automation_run_exclusions {
+  budget_id bigint [not null]
+  run_id bigint [not null]
+  category_id bigint [not null]
+  month date [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  sync_version bigint [not null]
+
+  indexes {
+    (run_id, category_id, month) [pk]
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `extract(day from month) = 1` [name: 'exclusions_month_first_day']
+  }
+
+  Note: 'NOT BUILT YET (batch 2). Category/months the user switched off for an upcoming run (was EV_AutomationToggledCategoryMonths). Editable only while the run is scheduled. Re-including sets deleted_at.'
+}
+
+Table automation_run_categories {
+  budget_id bigint [not null]
+  run_id bigint [not null]
+  category_id bigint [not null]
+  monthly_amount bigint [not null, note: 'Snapshot of category_plans / target amount at lock']
+  extra_amount bigint [not null]
+  adjusted_amount bigint [not null]
+  adjusted_amount_per_paycheck bigint [not null]
+  created_at timestamptz [not null, default: `now()`]
+  sync_version bigint [not null]
+
+  indexes {
+    (run_id, category_id) [pk]
+    (budget_id, run_id, category_id) [unique, note: 'Target for composite foreign keys']
+    category_id
+    (budget_id, sync_version)
+  }
+
+  Note: 'NOT BUILT YET (batch 2). Per-category snapshot taken when a run locks, so history survives later changes to the plan (was EV_AutomationRunsLocked / RunsPast category amounts).'
+}
+
+Table automation_run_postings {
+  budget_id bigint [not null]
+  run_id bigint [not null]
+  category_id bigint [not null]
+  month date [not null, note: 'Budget month the amount goes into; a run can fund several months ahead']
+  amount bigint [not null]
+  is_included boolean [not null, default: true]
+  budgeted_before bigint [note: 'Filled when posted']
+  budgeted_after bigint [note: 'Filled when posted; = budgeted_before + amount']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  sync_version bigint [not null]
+
+  indexes {
+    (run_id, category_id, month) [pk]
+    (budget_id, sync_version)
+  }
+
+  checks {
+    `extract(day from month) = 1` [name: 'postings_month_first_day']
+    `(budgeted_before IS NULL) = (budgeted_after IS NULL)` [name: 'postings_before_after_pair']
+    `budgeted_after IS NULL OR budgeted_after = budgeted_before + amount` [name: 'postings_after_is_sum']
+  }
+
+  Note: 'NOT BUILT YET (batch 2). Amount per category per month for a run (was EV_AutomationRunsLocked + RunsPastMonthAmounts). The before/after values give an audit trail and make undo simple.'
+}
+
+
+// -----------------------------------------------------------------------------
+// RELATIONSHIPS
+// -----------------------------------------------------------------------------
+// Every table in a budget references budgets directly, and those links cascade:
+// deleting a budget deletes everything in it. Links between two rows of a
+// budget use a composite (budget_id, id) reference, which also proves both
+// belong to the same budget, and do not cascade.
+// One-to-one refs (-) list the referenced side first.
+
+Ref: budget_members.budget_id > budgets.id [delete: cascade]
+Ref: accounts.budget_id > budgets.id [delete: cascade]
+Ref: account_debt_terms.budget_id > budgets.id [delete: cascade]
+Ref: category_groups.budget_id > budgets.id [delete: cascade]
+Ref: categories.budget_id > budgets.id [delete: cascade]
+Ref: monthly_category_budgets.budget_id > budgets.id [delete: cascade]
+Ref: category_targets.budget_id > budgets.id [delete: cascade]
+Ref: category_plans.budget_id > budgets.id [delete: cascade]
+Ref: payees.budget_id > budgets.id [delete: cascade]
+Ref: transactions.budget_id > budgets.id [delete: cascade]
+Ref: transaction_splits.budget_id > budgets.id [delete: cascade]
+Ref: scheduled_transactions.budget_id > budgets.id [delete: cascade]
+Ref: scheduled_transaction_splits.budget_id > budgets.id [delete: cascade]
+Ref: pay_schedules.budget_id > budgets.id [delete: cascade]
+Ref: automation_runs.budget_id > budgets.id [delete: cascade]
+Ref: automation_run_exclusions.budget_id > budgets.id [delete: cascade]
+Ref: automation_run_categories.budget_id > budgets.id [delete: cascade]
+Ref: automation_run_postings.budget_id > budgets.id [delete: cascade]
+
+Ref: budget_members.user_id > users.id
+Ref: users.default_budget_id > budgets.id [delete: set null]
+Ref: users.id - subscriptions.user_id [delete: cascade]
+
+Ref: account_debt_terms.(budget_id, account_id) > accounts.(budget_id, id)
+
+Ref: categories.(budget_id, category_group_id) > category_groups.(budget_id, id)
+Ref: accounts.(budget_id, id) - categories.(budget_id, linked_account_id)
+
+Ref: monthly_category_budgets.(budget_id, category_id) > categories.(budget_id, id)
+Ref: categories.(budget_id, id) - category_targets.(budget_id, category_id)
+Ref: categories.(budget_id, id) - category_plans.(budget_id, category_id)
+
+Ref: payees.(budget_id, default_category_id) > categories.(budget_id, id)
+Ref: accounts.(budget_id, id) - payees.(budget_id, transfer_account_id)
+
+Ref: transactions.(budget_id, account_id) > accounts.(budget_id, id)
+Ref: transactions.(budget_id, payee_id) > payees.(budget_id, id)
+Ref: transactions.(budget_id, category_id) > categories.(budget_id, id)
+Ref: transactions.(budget_id, id) - transactions.(budget_id, transfer_transaction_id)
+Ref: transaction_splits.(budget_id, id) - transactions.(budget_id, transfer_split_id)
+Ref: transactions.(budget_id, scheduled_transaction_id) > scheduled_transactions.(budget_id, id)
+
+Ref: transaction_splits.(budget_id, transaction_id) > transactions.(budget_id, id)
+Ref: transaction_splits.(budget_id, category_id) > categories.(budget_id, id)
+Ref: transaction_splits.(budget_id, payee_id) > payees.(budget_id, id)
+Ref: transactions.(budget_id, id) - transaction_splits.(budget_id, transfer_transaction_id)
+
+Ref: scheduled_transactions.(budget_id, account_id) > accounts.(budget_id, id)
+Ref: scheduled_transactions.(budget_id, payee_id) > payees.(budget_id, id)
+Ref: scheduled_transactions.(budget_id, category_id) > categories.(budget_id, id)
+
+Ref: scheduled_transaction_splits.(budget_id, scheduled_transaction_id) > scheduled_transactions.(budget_id, id)
+Ref: scheduled_transaction_splits.(budget_id, category_id) > categories.(budget_id, id)
+Ref: scheduled_transaction_splits.(budget_id, payee_id) > payees.(budget_id, id)
+
+Ref: automation_runs.(budget_id, pay_schedule_id) > pay_schedules.(budget_id, id)
+Ref: automation_run_exclusions.(budget_id, run_id) > automation_runs.(budget_id, id)
+Ref: automation_run_exclusions.(budget_id, category_id) > categories.(budget_id, id)
+Ref: automation_run_categories.(budget_id, run_id) > automation_runs.(budget_id, id)
+Ref: automation_run_categories.(budget_id, category_id) > categories.(budget_id, id)
+Ref: automation_run_postings.(budget_id, run_id, category_id) > automation_run_categories.(budget_id, run_id, category_id)
+
+
+// -----------------------------------------------------------------------------
+// COMPUTED VALUES (documentation — calculated in domain code, not stored)
+// -----------------------------------------------------------------------------
+/*
+All amounts are signed milliunits. "Live" means deleted_at IS NULL.
+
+ACCOUNT BALANCE
+  working = SUM(transactions.amount) for live rows in the account
+  cleared = same, status IN (cleared, reconciled)
+  A starting balance is a transaction with the Starting Balance payee,
+  categorized to Ready to Assign on budget accounts.
+
+RUNNING BALANCE (register)
+  Order by (date, entered_at, id); running sum of amount.
+
+CATEGORY ACTIVITY for month M
+  SUM(transactions.amount) where category_id = C and date in M
+  + SUM(transaction_splits.amount) where category_id = C and the live
+    parent transaction's date is in M
+
+SCHEDULED OUTFLOWS
+  The next occurrence of a live schedule (or its split lines) counts against
+  its category's Available in the current month as soon as it is saved, until
+  its date arrives and it becomes a real transaction. It is not activity, it
+  does not change any account balance, and scheduled income does not count
+  toward Ready to Assign.
+
+CATEGORY AVAILABLE for month M (YNAB overspending rules)
+  carry(M)     = MAX(available(M-1), 0)       -- negatives never carry over
+  available(M) = carry(M) + budgeted(M) + activity(M)
+                 + scheduled outflows held (current month only, negative)
+  If available(M) < 0 at the end of M:
+    - the part overspent with cash comes out of Ready to Assign in M+1
+    - the part overspent on credit becomes card debt that the payment
+      category does not cover (Ready to Assign is not touched)
+
+CREDIT CARD PAYMENT CATEGORY for month M
+  + card spending moved in from other categories, up to what those
+    categories had available (the funded part only)
+  - refunds on the card, moved back to their categories
+  - payments to the card (transfers from a budget account)
+  + budgeted(M) and carry, as for any category
+
+READY TO ASSIGN for month M
+    SUM(inflows categorized Ready to Assign, dated in months <= M)
+  - SUM(budgeted) for all months <= M
+  - cash overspending from months < M
+  - SUM(budgeted) assigned in months > M
+  Can be negative (over-assigned).
+
+TARGET MONTHLY AMOUNT
+  Upcoming with a date:    (amount - available) / months remaining until target_date
+  Upcoming without a date: category_plans.monthly_amount (date reached is computed)
+  Regular:  fresh amount each cycle, spread over frequency_interval months
+            (x12 for years), counted from start_month (replaces ExpenseMonthsDivisor)
+  Every included category also gets category_plans.extra_amount on top.
+
+NEXT PAYDATE / NEXT DUE DATE
+  Calculated from the anchor (pay_schedules.anchor_date or first/second_pay_day,
+  category_targets.target_date) and the frequency, relative to "today" in the
+  owner timezone. Never written back on read.
+
+INCOME PER PAYCHECK (from pay_schedules.monthly_income)
+  weekly:        monthly_income * 12 / 52
+  every_2_weeks: monthly_income * 12 / 26
+  twice_a_month: monthly_income / 2
+  monthly:       monthly_income
+*/

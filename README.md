@@ -91,7 +91,7 @@ What the `docker run` flags mean:
 | `lib/domain/`                                                | The budget's rules as plain TypeScript (types, pill states, selection), shared with the future mobile app                                                                                                  |
 | `lib/data/budget-repository.ts`                              | Every read the budget page makes; returns the sample data in `lib/data/placeholder/` until real queries replace it                                                                                         |
 | `lib/services/`                                              | Database operations (`users.ts` so far): plain functions that take a user id and validated input                                                                                                           |
-| `lib/validation/`                                            | Zod schemas for input: cents, months, dates, ids, names                                                                                                                                                    |
+| `lib/validation/`                                            | Zod schemas for input: milliunits, months, dates, ids, names                                                                                                                                               |
 | `lib/db/`                                                    | The Kysely query builder (`db`), the connection pool (created lazily; TLS controlled by `DATABASE_SSL`), how Postgres types become JavaScript (`pg-types.ts`), and the generated table types (`schema.ts`) |
 | `lib/cn.ts`                                                  | `cn()`: combines Tailwind classes so a later class wins                                                                                                                                                    |
 | `lib/motion.ts`, `components/motion/`                        | Shared animation timing and the app-wide Motion settings                                                                                                                                                   |
@@ -239,8 +239,12 @@ migration (CI fails if it's out of date). Never edit a migration that has
 already been applied (locally or on Railway). Write a new one instead. When you
 push, Railway applies it before the new code takes traffic.
 
+The design of every table, built or planned, is in
+`db/evercent-budget-v3.dbml` (paste it into [dbdiagram.io](https://dbdiagram.io)
+to see it drawn). Update it in the same change as a migration.
+
 How Postgres values arrive in JavaScript (set in `lib/db/pg-types.ts`):
-`BIGINT` (money in cents, ids) becomes a number, `DATE` (paydays, due dates)
+`BIGINT` (money in milliunits, ids) becomes a number, `DATE` (paydays, due dates)
 stays `"2026-11-14"` text so it can't shift a day across time zones, and
 `TIMESTAMPTZ` becomes a `Date`.
 
@@ -249,7 +253,7 @@ stays `"2026-11-14"` text so it can't shift a day across time zones, and
 | Kind                       | Where                                                      | Run                                                |
 | -------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
 | Logic and components       | `*.test.ts` / `*.test.tsx` beside the code                 | `npm test` (or `npm run test:watch` while editing) |
-| Database                   | `*.db.test.ts`, against your local Postgres                | `npm test`; skipped when `DATABASE_URL` isn't set  |
+| Database                   | `*.db.test.ts`, against a separate `<your database>_test`  | `npm test`; skipped when `DATABASE_URL` isn't set  |
 | The whole app in a browser | `e2e/*.spec.ts` (desktop Chrome and an Android phone size) | `npm run test:e2e` (`test:e2e:ui` to watch)        |
 
 `npm run test:e2e` uses your running `npm run dev` server, or starts one. The

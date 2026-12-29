@@ -2,7 +2,7 @@
 
 import { EditableCurrencyCell } from "@/components/ui/editable-currency-cell";
 import { unfundedFraction, type AvailableState } from "@/lib/domain/available-state";
-import type { Cents } from "@/lib/format/currency";
+import type { Milliunits } from "@/lib/format/currency";
 import { AVAILABLE_PILL_CLASSES } from "./available-pill-styles";
 import { cn } from "@/lib/cn";
 
@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
  */
 export function AvailablePill({
   state,
-  valueCents,
+  valueMilliunits,
   isEditing,
   onStartEdit,
   onCommit,
@@ -28,10 +28,10 @@ export function AvailablePill({
   label,
 }: {
   state: AvailableState;
-  valueCents: Cents;
+  valueMilliunits: Milliunits;
   isEditing: boolean;
   onStartEdit: () => void;
-  onCommit: (cents: Cents) => void;
+  onCommit: (amount: Milliunits) => void;
   onCancel: () => void;
   label: string;
 }) {
@@ -55,7 +55,7 @@ export function AvailablePill({
       {/* The input renders inside the pill so the state color stays visible
           while typing — that is what "similar to YNAB" means in practice. */}
       <EditableCurrencyCell
-        valueCents={valueCents}
+        valueMilliunits={valueMilliunits}
         isEditing={isEditing}
         onStartEdit={onStartEdit}
         onCommit={onCommit}

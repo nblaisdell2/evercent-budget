@@ -1,5 +1,5 @@
 import { RailSection } from "@/components/ui/rail-section";
-import { formatCents, formatCentsAbs } from "@/lib/format/currency";
+import { formatMoney, formatMoneyAbs } from "@/lib/format/currency";
 import type { Transaction } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
 
@@ -42,7 +42,9 @@ export function ActivityCard({
               <span
                 className={cn("shrink-0 tabular-nums", isInflow && "font-bold text-money-inflow")}
               >
-                {isInflow ? `+${formatCentsAbs(txn.amountCents)}` : formatCents(-txn.amountCents)}
+                {isInflow
+                  ? `+${formatMoneyAbs(txn.amountMilliunits)}`
+                  : formatMoney(-txn.amountMilliunits)}
               </span>
             </li>
           );
