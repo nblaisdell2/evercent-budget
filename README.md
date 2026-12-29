@@ -81,6 +81,8 @@ What the `docker run` flags mean:
 | `app/sign-in/`, `app/sign-up/`                               | Clerk's sign-in and sign-up cards inside EverCent's frame (`features/auth/`)                                                                                                                               |
 | `app/contact/`                                               | The public contact page; the support address is in `lib/support.ts`                                                                                                                                        |
 | `app/privacy/`                                               | The public privacy policy; its address and date are in `lib/legal.ts`                                                                                                                                      |
+| `app/terms/`                                                 | The public Terms of Service; the address and date are in `lib/legal.ts`                                                                                                                                    |
+| `features/legal/`                                            | The shared layout of the privacy policy and the terms                                                                                                                                                      |
 | `app/api/health`                                             | Health check used by Railway; deliberately outside sign-in                                                                                                                                                 |
 | `proxy.ts`                                                   | Runs before each request: Clerk reads the session and sends signed-out visitors from app pages to `/sign-in`                                                                                               |
 | `lib/auth/`                                                  | Sign-in URLs and which routes are protected (`routes.ts`), Clerk's colors and wording (`appearance.ts`)                                                                                                    |
@@ -495,6 +497,7 @@ It isn't legal advice: have a lawyer review it before charging real customers.
 | Sentry's plan or settings (the free plan keeps 30 days) | What we collect, how long we keep it                       |
 | Analytics, or any new cookie or outside service         | What we collect, who handles it, cookies, what we don't do |
 | In-app export or account deletion                       | Delete your data, your rights                              |
+| What we ask people to agree to at sign-up               | What we collect                                            |
 
 When the meaning changes, also change `PRIVACY_EFFECTIVE_DATE`. For a
 significant change, the policy promises an email to everyone with an account
@@ -503,6 +506,40 @@ before it takes effect.
 **What it commits you to:** answering data requests and deleting accounts within
 30 days. Until in-app deletion exists, that's by hand: delete the person in
 Clerk **and** their rows in the database.
+
+## Terms of Service
+
+The public terms are at `/terms` (`app/terms/page.tsx`), linked from the site
+footer and from Clerk's cards. `lib/legal.ts` holds the address and the effective
+date. The refund policy address to give Stripe is `/terms#refunds`; don't rename
+that anchor.
+
+It isn't legal advice: have a lawyer review it before charging real customers
+(Jira EV-111).
+
+**Update the terms when any of these change:**
+
+| If you change                                             | Update                                      |
+| --------------------------------------------------------- | ------------------------------------------- |
+| Paid plans go live (the terms say EverCent is free today) | The short version, plans, refunds           |
+| Plans, the 60-day trial or how renewals work              | Plans and billing                           |
+| The refund rules                                          | The short version, cancellation and refunds |
+| The 7-day grace period after a failed payment             | Failed payments                             |
+| In-app export or account deletion                         | Your data, ending accounts                  |
+
+When the meaning changes, also change `TERMS_EFFECTIVE_DATE`. The terms promise
+an email to everyone with an account before a significant change, before paid
+plans start, and at least 30 days before a price change.
+
+**Agreeing at sign-up.** The sign-up card's "I agree" checkbox is a Clerk
+setting, not code: Clerk → the instance → **Legal** → require express consent,
+with that site's full `/terms` and `/privacy` addresses. Each instance has its
+own copy. Clerk records when each person agreed. It asks only at sign-up, so
+existing accounts are never asked, not even when the terms change.
+
+Turn it on for an instance only once `/terms` is live on its site. To see the
+checkbox on dev or localhost you need an invitation, because sign-up there is
+Invite-only.
 
 ## Hosting region
 
