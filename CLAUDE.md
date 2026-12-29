@@ -17,6 +17,10 @@ Project name: `evercent-budget`.
 - `app/sign-in/`, `app/sign-up/`: Clerk's cards in EverCent's frame (`features/auth/`).
 - `app/contact/`: the public contact page. The support address lives in
   `lib/support.ts`; use `SUPPORT_EMAIL` and `CONTACT_URL`, never a typed-out copy.
+- `app/privacy/`: the public privacy policy. Its address, date and the LLC's name
+  live in `lib/legal.ts`. A change to what data is collected, which outside
+  service gets it, cookies, retention or hosting region must update the policy
+  in the same change (README "Privacy policy" has the list).
 - `app/api/health` is Railway's health check; keep it. It returns 503 if the
   Clerk keys are missing, so a misconfigured deploy never takes traffic.
 - `components/` + `features/budget/`: the budget UI, styled with Tailwind v4. Design
