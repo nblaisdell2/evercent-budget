@@ -410,7 +410,7 @@ Clerk requires a domain you own for it, so it can't run on `*.up.railway.app`.
 | Piece                         | Where it lives                                                                                                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Clerk domain                  | `testapisite.net` (the app itself is on `app.testapisite.net`)                                                                                                   |
-| Sign-in methods               | Email + password and email code. Google, Microsoft and Discord are **disabled**: production needs your own OAuth credentials (see below)                         |
+| Sign-in methods               | Email + password, email code, and Google, Microsoft and Discord (through EverCent's own OAuth apps, see below)                                                   |
 | Publishable key (`pk_live_…`) | `CLERK_PUBLISHABLE_KEY` in `.railway/railway.ts`. It's public by design, so it's in git                                                                          |
 | Secret key (`sk_live_…`)      | Set by hand on Railway (web → Variables). `railway.ts` declares it as `CLERK_SECRET_KEY: preserve()`, which keeps Railway's value without ever writing it to git |
 | Custom domain                 | `CUSTOM_DOMAIN = "app.testapisite.net"` in `railway.ts`, attached with `npm run railway:domain`                                                                  |
@@ -420,17 +420,18 @@ The Cloudflare records (dashboard → `testapisite.net` → DNS → Records). Ke
 CNAME on **DNS only** (grey cloud): Clerk requires it, and Railway issues its own
 certificate.
 
-| Name                                | Type  | Value                                     | For                                               |
-| ----------------------------------- | ----- | ----------------------------------------- | ------------------------------------------------- |
-| `app`                               | CNAME | `cia68j0d.up.railway.app`                 | Traffic to Railway                                |
-| `_railway-verify.app`               | TXT   | `railway-verify=…`                        | Proves to Railway you own the domain              |
-| `dev`                               | CNAME | `b4188c9f.up.railway.app`                 | Traffic to the dev environment                    |
-| `_railway-verify.dev`               | TXT   | `railway-verify=…`                        | Proves to Railway you own `dev.testapisite.net`   |
-| `clerk`                             | CNAME | `frontend-api.clerk.services`             | Clerk's sign-in API                               |
-| `accounts`                          | CNAME | `accounts.clerk.services`                 | Clerk's hosted account pages                      |
-| `clkmail`                           | CNAME | `mail.8gik0tn6gkr1.clerk.services`        | Sending verification emails                       |
-| `clk._domainkey`, `clk2._domainkey` | CNAME | `dkim1/dkim2.8gik0tn6gkr1.clerk.services` | Email signing (DKIM), so codes don't land in spam |
-| `_dmarc`                            | TXT   | `v=DMARC1; p=none;`                       | Email spoofing policy (monitoring only for now)   |
+| Name                                | Type  | Value                                     | For                                                              |
+| ----------------------------------- | ----- | ----------------------------------------- | ---------------------------------------------------------------- |
+| `app`                               | CNAME | `cia68j0d.up.railway.app`                 | Traffic to Railway                                               |
+| `_railway-verify.app`               | TXT   | `railway-verify=…`                        | Proves to Railway you own the domain                             |
+| `dev`                               | CNAME | `b4188c9f.up.railway.app`                 | Traffic to the dev environment                                   |
+| `_railway-verify.dev`               | TXT   | `railway-verify=…`                        | Proves to Railway you own `dev.testapisite.net`                  |
+| `clerk`                             | CNAME | `frontend-api.clerk.services`             | Clerk's sign-in API                                              |
+| `accounts`                          | CNAME | `accounts.clerk.services`                 | Clerk's hosted account pages                                     |
+| `clkmail`                           | CNAME | `mail.8gik0tn6gkr1.clerk.services`        | Sending verification emails                                      |
+| `clk._domainkey`, `clk2._domainkey` | CNAME | `dkim1/dkim2.8gik0tn6gkr1.clerk.services` | Email signing (DKIM), so codes don't land in spam                |
+| `_dmarc`                            | TXT   | `v=DMARC1; p=none;`                       | Email spoofing policy (monitoring only for now)                  |
+| `@`                                 | TXT   | `google-site-verification=…`              | Proves to Google you own the domain, for Google sign-in. Keep it |
 
 To change any of it later: Clerk dashboard → Production → **Domains** shows the
 records Clerk expects and re-checks them ("Verify Records"), and
@@ -440,18 +441,26 @@ records Clerk expects and re-checks them ("Verify Records"), and
 (web → Variables). Railway holds dashboard edits as _staged changes_ until you
 click **Deploy**; until then neither the app nor `railway variables` sees them.
 
-**Turning on Google / Microsoft / Discord.** Create an OAuth app with each
-provider (in the Google Cloud console, the Azure portal under Microsoft Entra ID,
-and the Discord Developer Portal), paste its client ID and secret into Clerk → Production →
-**SSO connections** → the provider, and enable it. Clerk shows the callback URL
-to give the provider. No code changes are needed; the sign-in card picks it up.
+**Google / Microsoft / Discord sign-in** (on since 2026-12-31). Production uses
+EverCent's own OAuth app with each provider. The client IDs and secrets live only in
+Clerk → Production → **SSO connections**; nothing about them is in the code or on
+Railway, and the sign-in card shows whatever is enabled there. All three send people
+back to the same redirect URI, `https://clerk.testapisite.net/v1/oauth_callback`.
 
-- **Google:** the consent screen needs a public privacy policy URL, and only
-  listed test users can sign in until it's published ("In production").
-- **Microsoft:** the app registration must accept accounts from any organization
-  plus personal Microsoft accounts. Its client secret expires after at most 24
-  months, and Microsoft sign-in stops working if it isn't replaced first, so set
-  a reminder. Jira EV-41 has the full steps, including the extra email claims.
+| Provider  | Managed at                                                                    | Watch out for                                                                                                              |
+| --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Google    | Google Cloud console → project EverCent → Google Auth Platform (as support@)  | Changing the name, logo or links means verifying the branding again. Clients unused for six months are deleted             |
+| Microsoft | entra.microsoft.com → App registrations → EverCent (LLC tenant, as the admin) | **The client secret expires 2028-12-30**, and Microsoft sign-in stops working then. Jira EV-41 has the steps to replace it |
+| Discord   | Discord Developer Portal → EverCent                                           | Resetting the secret breaks Discord sign-in until the new one is in Clerk                                                  |
+
+- **If Clerk's production domain changes** (for example to `evercent.net`, EV-44), the
+  redirect URI changes too. Add the new one with all three providers first, or social
+  sign-in breaks.
+- **Microsoft:** leave `acceptMappedClaims` off in the app's manifest, although
+  Clerk's guide says to turn it on. Microsoft warns against it for apps open to other
+  organizations.
+- **Same email, same account:** someone who already has an EverCent account and picks
+  one of these with the same verified email is signed in to that account.
 
 **Development vs production.** `.env.local` keeps the development instance's
 `test` keys, so localhost has its own users and still has every social login
@@ -478,8 +487,8 @@ People reach EverCent at **support@evercent.net**, shown on the public
   reply doesn't come from your own address.
 - **In the code:** `lib/support.ts` holds the address. The contact page and
   Clerk's sign-in cards (`supportEmail` in `app/layout.tsx`) both read it.
-- **Set outside the code:** Google's consent screen and Stripe each keep their own
-  support address, to set when those accounts are created. If the address ever
+- **Set outside the code:** Google's consent screen (already set) and Stripe each keep
+  their own support address; set Stripe's when that account is created. If the address ever
   changes, change it there too.
 
 ## Privacy policy
