@@ -10,3 +10,5 @@ public/
 assets/
 # Railway's IaC file is formatted by Railway's own tooling.
 .railway/
+# Editor settings, not part of the project.
+.vscode/

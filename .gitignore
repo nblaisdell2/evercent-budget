@@ -39,3 +39,6 @@ railway-plan*.json
 /blob-report/
 /coverage/
 /e2e/.auth/
+
+# Editor settings, including files written by editor extensions
+.vscode/
